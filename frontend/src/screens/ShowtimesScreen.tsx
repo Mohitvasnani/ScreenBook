@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Poster } from "@/components/Poster";
 import { EmptyState } from "@/components/EmptyState";
@@ -31,7 +31,6 @@ export function ShowtimesScreen() {
   const days = useApi(() => api.showtimeDays(cinemaId), `days-${cinemaId}`);
   /* The picked day lives in the URL (?date=), not in component state, so a
      refresh, a shared link and the back button all keep it. */
-  const router = useRouter();
   const picked = useSearchParams().get("date");
   const dayList = days.data ?? [];
 
@@ -42,12 +41,14 @@ export function ShowtimesScreen() {
       ? picked
       : (dayList[0]?.date ?? null);
 
-  /* replace, not push: back should leave the cinema, not step through every
-     day that was looked at. scroll: false keeps the page where it is. */
+  /* The browser's history API rather than router.replace, which asks the Next
+     server for the page again and leaves the click unanswered until it does.
+     Next keeps useSearchParams in step with this. Replace, not push: back
+     should leave the cinema, not step through every day looked at. */
   function pickDay(next: string) {
     /* Radix sends "" when the selected day is clicked again. One day is
        always selected here, so that is ignored. */
-    if (next) router.replace(`?date=${next}`, { scroll: false });
+    if (next) window.history.replaceState(null, "", `?date=${next}`);
   }
 
   /* One day's screenings. useApi has no "do not fetch yet", so with no day the
