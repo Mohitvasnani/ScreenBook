@@ -435,6 +435,26 @@ function frameCamera(
   }
 }
 
+/* Opens the popup on the far side of the pin from the origin, so it does not
+   cover the route. anchor is the popup edge that touches the pin. With no
+   origin there is no route, and MapLibre chooses for itself. */
+function anchorAwayFrom(
+  map: MapLibreMap,
+  origin: { lat: number; lon: number } | null,
+  cinema: [number, number],
+): "top" | "bottom" | "left" | "right" | undefined {
+  if (origin === null) return undefined;
+
+  const from = map.project([origin.lon, origin.lat]);
+  const to = map.project(cinema);
+  const dx = from.x - to.x;
+  const dy = from.y - to.y;
+
+  /* Screen y grows downwards, so a negative dy means the origin is above. */
+  if (Math.abs(dy) > Math.abs(dx)) return dy < 0 ? "top" : "bottom";
+  return dx < 0 ? "left" : "right";
+}
+
 export function CinemaMap({
   cinemas,
   cityRows,
@@ -992,7 +1012,11 @@ export function CinemaMap({
          do with it, since it holds the origin and the fetch. */
       selectRef.current(Number(feature.properties?.id));
 
-      new Popup({ offset: 12, closeButton: false })
+      new Popup({
+        offset: 12,
+        closeButton: false,
+        anchor: anchorAwayFrom(map, viewRef.current.origin, at),
+      })
         .setLngLat(at)
         .setDOMContent(
           popupContent(
