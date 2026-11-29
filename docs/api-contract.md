@@ -503,6 +503,7 @@ What is on at one cinema.
 | | | |
 |---|---|---|
 | `cinemaId` | required | the cinema whose screenings to list |
+| `date` | optional | `YYYY-MM-DD`. Only that calendar day, by the cinema's own clock |
 
 **200**
 
@@ -535,8 +536,18 @@ Three different answers, kept distinct. A cinema that exists with nothing
 scheduled is an empty list. An id no cinema has is a **404** `not-found`. A
 missing `cinemaId` is a **400** from Spring's parameter binding.
 
-No pagination. The dataset is bounded by what one cinema screens in a week, and
-the response is capped at `screenbook.showtimes.max-results`.
+No pagination. Without `date` the response is the soonest screenings, capped at
+`screenbook.showtimes.max-results`. With `date` it is that one day, capped at
+`screenbook.showtimes.max-per-day`, which is a safety limit and not a page size:
+a day is read whole.
+
+`date` is a calendar day **at the cinema**, not in UTC and not where the viewer
+is. 18:30 UTC on the 4th is the 5th in Jaipur, so a Jaipur listing for the 5th
+starts at 18:30 UTC on the 4th. The day is turned into two instants in Java
+from `cinema.timezone` and the query is a half open range, `[start, next day)`.
+A day already over, or one with nothing on, is an empty list. A `date` that
+does not parse is a **400** from Spring's parameter binding. The finished part
+of today is not listed, as without `date`.
 
 Only screenings that have not started are listed, on `starts_at > now()`. A
 screening disappears from this list and stops being claimable at the same
@@ -561,6 +572,69 @@ map and the checkout.
 endpoint does not need it; whoever follows a link to one of these rows does.
 Section 5 and the seat map are both reached by URL with a showtime id and
 nothing else, so without this field a page has no route back to the building.
+
+---
+
+## 7b. `GET /api/films/suggest`
+
+Films for the search box.
+
+| | | |
+|---|---|---|
+| `q` | required | text the title must contain, case ignored. Under two characters returns `[]` |
+| `country` | optional | only films released there (`film_region`). An unknown code returns `[]` |
+
+**200**
+
+```json
+[
+  {
+    "id": 4,
+    "title": "Godzilla Minus Zero",
+    "posterPath": "/hSmIJluOJmTWvJs4d7kHRxjc8s8.jpg",
+    "overview": "War reduced Japan to zero...",
+    "runtimeMinutes": 135
+  }
+]
+```
+
+Titles that start with `q` come first, then alphabetical, capped at
+`screenbook.films.suggest-max-results`. `%` and `_` typed by the viewer are
+literal characters, not wildcards. `overview` is for display only and is never
+searched. A film released in both countries appears once.
+
+Choosing one is `GET /api/cinemas?filmId=`, optionally with `country`: the
+cinemas with a screening of that film still to come. An unknown film is an
+empty list, not a 404.
+
+---
+
+## 7a. `GET /api/showtimes/days`
+
+Which days at one cinema have anything on, for the date strip.
+
+| | | |
+|---|---|---|
+| `cinemaId` | required | the cinema |
+
+**200**
+
+```json
+[
+  { "date": "2026-11-29", "showtimes": 9 },
+  { "date": "2026-11-30", "showtimes": 16 }
+]
+```
+
+`date` is the cinema's own calendar day and is exactly what `date` on section 7
+takes back. `showtimes` counts screenings still ahead of now, so today's count
+shrinks as the day goes. Ordered by date. Days with nothing left are not sent,
+so the strip never offers a day that would come back empty, and it reaches as
+far ahead as the seeder keeps screenings (`screenbook.seed.days`, 11: today
+plus ten).
+
+An id no cinema has is a **404** `not-found`; a missing `cinemaId` is a **400**.
+A real cinema with nothing scheduled is an empty list.
 
 ---
 
@@ -1399,12 +1473,14 @@ cache.
 
 ---
 
-## 22. `GET /api/me/bookings`
+## 22. `GET /api/me/bookings/upcoming` and `/past`
 
-Every booking belonging to the signed-in account, newest first.
+The bookings belonging to the signed-in account, split at the screening's start.
+There is no combined list: the app only ever shows the two halves, so the
+endpoint that returned both was removed.
 
 **200** an array of the same objects as `GET /api/bookings/{reference}`, or an
-empty array for an account that has never booked. **401** with no valid session.
+empty array for an account with none. **401** with no valid session.
 
 **Matches on `user_id` only, never on email.** `booking.email` is whatever was
 typed at checkout and nobody has proved they own it, so matching on it would
@@ -1419,16 +1495,10 @@ bookings by address is a real feature, and it is only safe once the address is
 proven. There is no email verification yet, so this query matches on `user_id`
 until there is, and the index waits unused.
 
-Ordered by `booked_at DESC`, which is the order `booking_by_user (user_id,
-booked_at DESC)` is already in, so the sort costs nothing. The index is partial,
-`WHERE user_id IS NOT NULL`, and the query's `WHERE b.user_id = ?` implies that
-predicate, which is what keeps it usable.
-
-### Upcoming and past
-
-`GET /api/me/bookings/upcoming` and `GET /api/me/bookings/past` return the same
-objects as above, split at the screening's start. Both need a session (**401**
-otherwise) and match on `user_id` only, for the same reason.
+Both queries filter on `b.user_id = ?`, which implies the partial index
+`booking_by_user`'s predicate, `WHERE user_id IS NOT NULL`, so the index stays
+usable. Their order is `showtime.starts_at` on a joined table, which that index
+cannot serve, so Postgres sorts the account's rows. Trivial at this size.
 
 - **upcoming**: `showtime.starts_at > now()`, soonest screening first.
 - **past**: `showtime.starts_at <= now()`, most recent screening first.
@@ -1497,7 +1567,7 @@ stale cookie.
 
 `POST /api/auth/refresh`, `POST /api/auth/logout` and any unsafe method under
 `/api/me` require the `XSRF-TOKEN` cookie's value echoed back in an
-`X-XSRF-TOKEN` header. Safe methods never need it, so `GET /api/me/bookings`
+`X-XSRF-TOKEN` header. Safe methods never need it, so `GET /api/me/bookings/upcoming`
 does not.
 
 The CSRF cookie is deliberately readable by JavaScript. That is not a weakness:

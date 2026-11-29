@@ -15,7 +15,9 @@ services:
       # removes a setup step. Real credentials only ever exist in Render/Neon.
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
-      - "5432:5432"
+      # Host port 5433, not 5432: 5432 is commonly taken by a native Postgres or
+      # another project's container. Inside the compose network it is still 5432.
+      - "5433:5432"
     volumes:
       - screenbook-pgdata:/var/lib/postgresql
     healthcheck:
@@ -29,7 +31,8 @@ services:
     image: redis:7-alpine
     container_name: screenbook-redis
     ports:
-      - "6379:6379"
+      # Host port 6380 for the same reason (6379 is the usual Redis default).
+      - "6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

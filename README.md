@@ -320,8 +320,11 @@ week of screenings is empty eight days after deploy.
 
 So the seeder does not seed a week. It states a target state:
 
-> every screen has screenings for the next seven days, at times local to its
-> cinema, and none in the past
+> every screen has screenings from today to ten days ahead, at times local to
+> its cinema, and none in the past
+
+Ten days ahead is the booking window, and the date strip on a cinema's page
+reaches exactly as far as the data does (`GET /api/showtimes/days`).
 
 and converges to it on every startup. Idempotency is not a feature added on
 top, it falls out of describing a state rather than an action: the second run
@@ -376,13 +379,15 @@ Twenty-two endpoints. Full contract in
 
 | | |
 |---|---|
-| `GET /api/cinemas` | every cinema, with coordinates, for the map; `?country=` to filter |
+| `GET /api/cinemas` | every cinema, with coordinates, for the map; `?country=` and `?filmId=` to filter |
+| `GET /api/films/suggest` | films whose title contains `q`, scoped by `?country=`, for the search box |
 | `GET /api/cinemas/cities` | one row per city with a count and a centroid, which is what the globe draws |
 | `GET /api/cinemas/nearest` | the nearest few to a point, from one indexed query |
 | `GET /api/cinemas/within` | everything inside a radius with its cheapest price, or the nearest cinema outside it |
 | `GET /api/cinemas/{id}` | one cinema, with its address and its own timezone |
 | `GET /api/cinemas/{id}/route` | the road route to one cinema from a point, proxied from openrouteservice and cached; `503` when the provider is unavailable |
-| `GET /api/showtimes?cinemaId=` | upcoming screenings at one cinema, with live seat counts |
+| `GET /api/showtimes?cinemaId=` | upcoming screenings at one cinema, with live seat counts; `?date=` for one calendar day |
+| `GET /api/showtimes/days?cinemaId=` | the days at one cinema that still have screenings |
 | `GET /api/showtimes/{id}` | one screening, for pages reached by URL alone |
 | `GET /api/showtimes/{id}/seats` | the seat map, status computed per request |
 | `POST /api/holds` | claim seats for 300 seconds, up to five as a guest and ten signed in |
@@ -397,7 +402,6 @@ Twenty-two endpoints. Full contract in
 | `POST /api/auth/forgot-password` | start a reset, always `202`, tells the caller nothing |
 | `POST /api/auth/reset-password` | set the password and end every session |
 | `GET /api/me` | the signed-in account |
-| `GET /api/me/bookings` | that account's bookings, newest first |
 | `GET /api/me/bookings/upcoming` | that account's bookings for screenings not yet started, soonest first |
 | `GET /api/me/bookings/past` | that account's bookings for screenings that have started, most recent first |
 
@@ -434,7 +438,7 @@ a float.
 ## Running it
 
 ```bash
-docker compose up -d                 # PostgreSQL 18 on 5432, Redis on 6379
+docker compose up -d                 # PostgreSQL 18 on 5433, Redis on 6380
 
 cd backend && ./gradlew bootRun      # http://localhost:8082
 cd frontend && npm install && npm run dev   # http://localhost:3000

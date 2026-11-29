@@ -91,7 +91,7 @@ Every variable, with the default it falls back to:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/screenbook` | JDBC form, not the `postgresql://` form Neon hands you |
+| `DB_URL` | `jdbc:postgresql://localhost:5433/screenbook` | JDBC form, not the `postgresql://` form Neon hands you |
 | `DB_USERNAME` | `postgres` | |
 | `DB_PASSWORD` | `postgres` | |
 | `PORT` | `8082` | Render injects this; never set it yourself |
@@ -106,7 +106,7 @@ Every variable, with the default it falls back to:
 | `RESET_LINK_BASE` | `http://localhost:3000/reset-password` | A **frontend** URL. The route the emailed link points at |
 | `BOOKING_LINK_BASE` | `http://localhost:3000/bookings` | A **frontend** URL. The booking confirmation email links to this plus the reference. Left at the default in production, the email points at localhost |
 | `ORS_API_KEY` | empty | Optional. Empty means `GET /api/cinemas/{id}/route` answers 503 and the client keeps its straight lines |
-| `REDIS_URL` | `redis://localhost:6379` | The Upstash `rediss://` URL on Render. A secret. Used by the route rate limiter only |
+| `REDIS_URL` | `redis://localhost:6380` | The Upstash `rediss://` URL on Render. A secret. Used by the route rate limiter only |
 | `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE` | `health,info` | Local only, to switch on `metrics` and `prometheus` for the dashboard. Never on Render: the security chain permits every path, so an exposed endpoint is public |
 | `SCREENBOOK_ROUTING_BASE_URL` | the openrouteservice URL | Overridden only by the route-abuse load test, with a dummy key, so a provider call is refused at once and no quota is spent |
 
@@ -180,7 +180,7 @@ wake-up.
 ### Redis and the rate limit
 
 `REDIS_URL` is a Redis connection string. Locally it defaults to
-`redis://localhost:6379`, which is the `redis` service in `docker-compose.yml`,
+`redis://localhost:6380`, which is the `redis` service in `docker-compose.yml`,
 so `docker compose up -d` starts it beside Postgres. On Render it will be the
 Upstash URL, set as a secret and never in a tracked file.
 
@@ -222,7 +222,7 @@ Four settings next to it each close a way this goes wrong.
 
 The test suite points `spring.data.redis.url` at a closed port in
 `application-test.properties`, so ordinary tests never touch a developer's
-Redis on 6379 and never spend tokens from a real bucket. `RateLimiterTest`
+Redis on 6380 and never spend tokens from a real bucket. `RateLimiterTest`
 starts its own Redis in a Testcontainers container.
 
 ### The two with no default
