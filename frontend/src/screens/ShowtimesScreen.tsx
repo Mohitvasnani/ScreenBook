@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { useParams } from "next/navigation";
+import { Fragment, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Poster } from "@/components/Poster";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
@@ -28,16 +29,26 @@ export function ShowtimesScreen() {
      browser, so it can never offer a day the cinema has nothing for, and it
      reaches exactly as far ahead as the data does. */
   const days = useApi(() => api.showtimeDays(cinemaId), `days-${cinemaId}`);
-  const [picked, setPicked] = useState<string | null>(null);
+  /* The picked day lives in the URL (?date=), not in component state, so a
+     refresh, a shared link and the back button all keep it. */
+  const router = useRouter();
+  const picked = useSearchParams().get("date");
   const dayList = days.data ?? [];
 
-  /* The viewer's pick if that day still has screenings, otherwise the first day
-     that does. Derived rather than stored, so a pick for a day that has since
-     emptied cannot leave the page on a heading with nothing under it. */
+  /* The URL's day if it still has screenings, otherwise the first day that
+     does. A stale or hand-typed date cannot leave the page on an empty day. */
   const date =
     picked !== null && dayList.some((day) => day.date === picked)
       ? picked
       : (dayList[0]?.date ?? null);
+
+  /* replace, not push: back should leave the cinema, not step through every
+     day that was looked at. scroll: false keeps the page where it is. */
+  function pickDay(next: string) {
+    /* Radix sends "" when the selected day is clicked again. One day is
+       always selected here, so that is ignored. */
+    if (next) router.replace(`?date=${next}`, { scroll: false });
+  }
 
   /* One day's screenings. useApi has no "do not fetch yet", so with no day the
      fetch resolves an empty list, the same trick the cinemas screen uses. */
@@ -46,9 +57,21 @@ export function ShowtimesScreen() {
     date === null ? `showtimes-${cinemaId}:none` : `showtimes-${cinemaId}:${date}`,
   );
 
+  /* The last day that finished loading, kept on screen while the next one is
+     fetched so the page does not collapse to skeletons on every click. Set
+     during render, React's pattern for state that follows other state. */
+  const [held, setHeld] = useState<{ cinemaId: number; list: Showtime[] } | null>(
+    null,
+  );
+  if (date !== null && showtimes.data && held?.list !== showtimes.data) {
+    setHeld({ cinemaId, list: showtimes.data });
+  }
+  const list =
+    showtimes.data ?? (held?.cinemaId === cinemaId ? held.list : null);
+
   /* The API returns a flat list; the screen shows them grouped under each film. */
   const byFilm = new Map<string, Showtime[]>();
-  for (const showtime of showtimes.data ?? []) {
+  for (const showtime of list ?? []) {
     byFilm.set(showtime.filmTitle, [...(byFilm.get(showtime.filmTitle) ?? []), showtime]);
   }
 
@@ -67,6 +90,8 @@ export function ShowtimesScreen() {
   const error = cinema.error ?? days.error ?? showtimes.error;
   const loading =
     cinema.loading || days.loading || (date !== null && showtimes.loading);
+  /* True when what is on screen belongs to the previously selected day. */
+  const stale = loading && list !== null && list.length > 0;
   const nothingOn = !loading && !error && (showtimes.data?.length ?? 0) === 0;
 
   return (
@@ -76,48 +101,75 @@ export function ShowtimesScreen() {
       </p>
 
       <h1 className={styles.title}>{cinema.data?.name ?? "What's on"}</h1>
-      <p className={styles.subtitle}>
-        {cinema.data
-          ? [cinema.data.city, heading].filter(Boolean).join(" · ")
-          : "Loading"}
-      </p>
-
-      {/* The cinema is real, an OpenStreetMap building. Its schedule is not:
-          the seeder invents it. Said here, beside the times, because this is
-          the page where someone would take them for the real thing. */}
-      <p className={styles.demoNote}>
-        Demo data. These times, seats and prices are generated for this
-        project. They are not this cinema&apos;s real schedule.
-      </p>
+      <div className={styles.subtitle}>
+        <span>{cinema.data?.city ?? "Loading"}</span>
+        {/* The cinema is real, an OpenStreetMap building. Its schedule is not:
+            the seeder invents it. Said here, before the times. */}
+        <span className={styles.demoNote}>
+          Demo data, not this cinema&apos;s real schedule
+        </span>
+      </div>
 
       {dayList.length > 0 && (
-        <div className={styles.days} role="group" aria-label="Day">
-          {dayList.map((day) => {
-            const on = day.date === date;
-            const label =
-              day.date === today
-                ? "Today"
-                : dayWords(day.date, { weekday: "short" });
+        <div className={styles.dayBar}>
+          {/* Radix gives the strip one Tab stop and arrow keys between days. */}
+          <ToggleGroup.Root
+            type="single"
+            value={date ?? ""}
+            onValueChange={pickDay}
+            className={styles.days}
+            aria-label="Day"
+          >
+            {dayList.map((day, index) => {
+              const month = dayWords(day.date, { month: "short" });
+              const newMonth =
+                index === 0 ||
+                day.date.slice(0, 7) !== dayList[index - 1].date.slice(0, 7);
+              const count = `${day.showtimes} ${day.showtimes === 1 ? "show" : "shows"}`;
 
-            return (
-              <button
-                key={day.date}
-                type="button"
-                className={on ? `${styles.day} ${styles.dayOn}` : styles.day}
-                aria-pressed={on}
-                onClick={() => setPicked(day.date)}
-              >
-                <span className={styles.dayName}>{label}</span>
-                <span className={styles.dayDate}>
-                  {dayWords(day.date, { day: "numeric", month: "short" })}
-                </span>
-              </button>
-            );
-          })}
+              return (
+                <Fragment key={day.date}>
+                  {newMonth && (
+                    <span className={styles.month} aria-hidden>
+                      {month}
+                    </span>
+                  )}
+                  <ToggleGroup.Item
+                    value={day.date}
+                    className={styles.day}
+                    aria-label={`${dayWords(day.date, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                    })}, ${count}`}
+                  >
+                    <span className={styles.dayName}>
+                      {day.date === today
+                        ? "Today"
+                        : dayWords(day.date, { weekday: "short" })}
+                    </span>
+                    <span className={styles.dayDate}>
+                      {dayWords(day.date, { day: "numeric" })}
+                    </span>
+                    <span className={styles.dayCount}>{count}</span>
+                  </ToggleGroup.Item>
+                </Fragment>
+              );
+            })}
+          </ToggleGroup.Root>
         </div>
       )}
 
-      {loading && (
+      {heading && (
+        <div className={styles.headingRow}>
+          <h2 className={styles.heading} aria-live="polite">
+            {heading}
+          </h2>
+          <span>Times are local to the cinema</span>
+        </div>
+      )}
+
+      {loading && !stale && (
         <div className={styles.skeletons} aria-busy aria-label="Loading showtimes">
           <Skeleton height="112px" />
           <Skeleton height="112px" />
@@ -148,31 +200,34 @@ export function ShowtimesScreen() {
         </EmptyState>
       )}
 
-      {zone &&
-        [...byFilm.entries()].map(([film, forFilm]) => (
-                   <section key={film} className={styles.film}>
-            <div className={styles.filmHeader}>
+      {zone && !error && (
+        /* inert while stale: the old day's times are under the new day's
+           heading, so they must not be clickable or focusable. */
+        <div className={stale ? styles.stale : undefined} inert={stale} aria-busy={stale}>
+          {[...byFilm.entries()].map(([film, forFilm]) => (
+            <section key={film} className={styles.film}>
               {/* Off the first screening of the group. Every screening of one
                   film carries the same poster path, so which one is arbitrary. */}
               <div className={styles.filmPoster}>
                 <Poster posterPath={forFilm[0].posterPath} title={film} size="w185" />
               </div>
 
-              <div>
-                <h2 className={styles.filmTitle}>{film}</h2>
+              <div className={styles.filmBody}>
+                <h3 className={styles.filmTitle}>{film}</h3>
                 <p className={styles.filmMeta}>{runtime(forFilm[0].runtimeMinutes)}</p>
-              </div>
-            </div>
 
-            <ul className={styles.times}>
-              {forFilm.map((showtime) => (
-                <li key={showtime.id}>
-                  <ShowtimeCard showtime={showtime} timeZone={zone} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+                <ul className={styles.times}>
+                  {forFilm.map((showtime) => (
+                    <li key={showtime.id}>
+                      <ShowtimeCard showtime={showtime} timeZone={zone} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -188,22 +243,19 @@ function ShowtimeCard({
 }) {
   const soldOut = showtime.seatsAvailable === 0;
   const nearlyFull = !soldOut && showtime.seatsAvailable <= 12;
-  const filled = 1 - showtime.seatsAvailable / showtime.seatsTotal;
 
   const body = (
     <>
-      <span className={soldOut ? styles.timeGone : styles.time}>
-        {clockTimeAt(showtime.startsAt, timeZone)}
+      <span className={styles.cardTop}>
+        <span className={soldOut ? styles.timeGone : styles.time}>
+          {clockTimeAt(showtime.startsAt, timeZone)}
+        </span>
+        <span className={styles.price}>
+          {money(showtime.priceMinor, showtime.currency)}
+        </span>
       </span>
 
-      <span className={styles.meta}>
-        <span>{showtime.screenName}</span>
-        <span className="tnum">{money(showtime.priceMinor, showtime.currency)}</span>
-      </span>
-
-      <span className={styles.gauge} aria-hidden>
-        <span className={styles.gaugeFill} style={{ width: `${filled * 100}%` }} />
-      </span>
+      <span className={styles.screenName}>{showtime.screenName}</span>
 
       <span className={nearlyFull ? styles.seatsLow : styles.seats}>
         {soldOut

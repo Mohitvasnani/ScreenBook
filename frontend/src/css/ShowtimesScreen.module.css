@@ -1,142 +1,249 @@
 .page {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: 40px 16px 64px;
-  }
-  
-  .title {
-    font-size: 46px;
-  }
-  
-  .subtitle {
-    margin-top: 8px;
-    font-style: italic;
-    color: var(--color-n700);
-  }
-  
-  .film {
-    margin-top: 40px;
-    padding-top: 24px;
-    border-top: 1px solid var(--color-divider);
-  }
-  
-  .filmTitle {
-    font-size: 30px;
-  }
-  
-  .filmMeta {
-    margin-top: 4px;
-    font-size: 13px;
-    font-style: italic;
-    color: var(--color-n700);
-  }
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
 
-    /* Poster and text side by side, the poster a fixed column so every heading
-     down the page starts at the same x. w185 into a 92px slot is deliberate:
-     two device pixels per CSS pixel, which is what a retina screen wants. */
-  .filmHeader {
-    display: flex;
-    gap: 16px;
-    align-items: flex-start;
-  }
-  
-  .filmPoster {
-    flex: 0 0 92px;
-  }
-  
-  /* A 92px poster beside a 30px heading leaves no room for a long title. */
-  @media (max-width: 420px) {
-    .filmPoster {
-      flex-basis: 64px;
-    }
-  }
-  
-  .times {
-    margin-top: 16px;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
-  
-  /* Cards share their whole layout; the variants change only the border and
-     whether they respond to a pointer. */
-  .card,
-  .cardLow,
-  .cardGone {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: 16px;
-    border: 1px solid var(--color-divider);
-    border-radius: var(--radius);
-    text-decoration: none;
-    color: inherit;
-  }
-  
-  .card:hover,
-  .cardLow:hover {
-    background: var(--color-surface);
-  }
-  
-  .cardLow {
-    border-color: var(--color-accent);
-  }
-  
-  .cardGone {
-    border-style: dashed;
-    border-color: var(--color-n300);
-    opacity: 0.7;
-  }
-  
-  .time,
-  .timeGone {
-    font-family: var(--font-heading);
-    font-size: 28px;
-    line-height: 1;
-    font-feature-settings: "tnum";
-  }
-  
-  .timeGone {
-    color: var(--color-n500);
-    text-decoration: line-through;
-  }
-  
-  .meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    margin-top: 12px;
-    font-size: 13px;
-    color: var(--color-n700);
-  }
-  
-  .gauge {
-    display: block;
-    height: 1px;
-    margin-top: 8px;
-    background: var(--color-n300);
-  }
-  
-  .gaugeFill {
-    display: block;
-    height: 1px;
-    background: var(--color-n700);
-  }
-  
-  .seats,
-  .seatsLow {
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--color-n700);
-  }
-  
-  .seatsLow {
-    color: var(--color-accent-deep);
-  }
-  
-  .panel {
+.back {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.title {
+  font-size: 32px;
+}
+
+.subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--color-n700);
+}
+
+.demoNote {
+  padding: 2px 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+/* The date strip sticks just under the site header, whose height SiteHeader
+   publishes as --header-height. */
+.dayBar {
+  position: sticky;
+  top: var(--header-height, 60px);
+  z-index: 10;
+  margin-top: 20px;
+  padding: 10px 0;
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-n300);
+  border-bottom: 1px solid var(--color-n400);
+}
+
+/* Scrolls sideways on a phone rather than wrapping: days with nothing on are
+   missing, so a grid would read as a broken calendar. */
+.days {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.month {
+  align-self: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-n700);
+}
+
+.day {
+  flex: 1 0 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-n200);
+  cursor: pointer;
+
+  /* The ticket notches. Each half of the button gets a mask with a 7px
+     transparent circle bitten out of its outer edge. */
+  -webkit-mask:
+    radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+
+.day:hover {
+  background: var(--color-n400);
+}
+
+/* Radix marks the selected item with data-state. */
+.day[data-state="on"] {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* The mask clips anything drawn outside the button, including the global
+   focus ring, so this one is drawn inside. */
+.day:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: -5px;
+}
+
+.dayName {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dayDate {
+  font-family: var(--font-heading);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dayCount {
+  font-size: 11px;
+}
+
+.headingRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--color-n700);
+}
+
+.heading {
+  font-size: 24px;
+  color: var(--color-ink);
+}
+
+.stale {
+  opacity: 0.45;
+}
+
+.film {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-divider);
+}
+
+/* w185 into a slot this size is deliberate: enough pixels for a retina screen. */
+.filmPoster {
+  flex: 0 0 clamp(64px, 12vw, 116px);
+}
+
+.filmBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.filmTitle {
+  font-size: 26px;
+}
+
+.filmMeta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-n700);
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cards share their whole layout; the variants change only the border and
+   whether they respond to a pointer. */
+.card,
+.cardLow,
+.cardGone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 12px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: inherit;
+}
+
+.card:hover,
+.cardLow:hover {
+  background: var(--color-surface);
+}
+
+.cardLow {
+  border-color: var(--color-accent);
+}
+
+.cardGone {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
+.cardTop {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.time,
+.timeGone {
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  font-feature-settings: "tnum";
+}
+
+.timeGone {
+  color: var(--color-n500);
+  text-decoration: line-through;
+}
+
+.price {
+  font-size: 13px;
+  font-feature-settings: "tnum";
+  color: var(--color-n700);
+}
+
+.screenName,
+.seats,
+.seatsLow {
+  font-size: 12px;
+  color: var(--color-n700);
+}
+
+.seatsLow {
+  color: var(--color-accent-deep);
+}
+
+.panel {
     margin-top: 32px;
     padding: 20px;
     border: 1px solid var(--color-divider);
@@ -173,76 +280,8 @@
     }
   }
   
-  @media (min-width: 640px) {
-    .times {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .title {
-      font-size: 60px;
-    }
+@media (min-width: 640px) {
+  .title {
+    font-size: 40px;
   }
-  
-  @media (min-width: 1024px) {
-    .times {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
-  .back {
-    margin-bottom: 16px;
-    font-size: 13px;
-    color: var(--color-n700);
-  }
-
-
-/* The date strip. A row of buttons that scrolls sideways on a phone rather than
-   wrapping into a second row, because eleven days wrapped is a grid and a grid
-   reads as a calendar, which it is not: days with nothing on are missing. The
-   pressed one is inverted, the same as the country toggle on the cinemas page. */
-.days {
-  display: flex;
-  gap: 8px;
-  margin-top: 24px;
-  padding-bottom: 4px;
-  overflow-x: auto;
-}
-
-.day {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 72px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius);
-  background: none;
-  color: var(--color-n700);
-  cursor: pointer;
-}
-
-.day:hover {
-  border-color: var(--color-n400);
-  color: var(--color-ink);
-}
-
-.dayOn,
-.dayOn:hover {
-  border-color: var(--color-ink);
-  background: var(--color-ink);
-  color: var(--color-bg);
-}
-
-.dayName {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.dayDate {
-  font-size: 12px;
-}
-
-.demoNote {
-  margin-top: 16px;
-  font-size: 13px;
-  color: var(--color-n700);
 }

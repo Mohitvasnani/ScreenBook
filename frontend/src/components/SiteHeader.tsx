@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import styles from "@/css/SiteHeader.module.css";
@@ -36,6 +36,23 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  /* The header's height changes when it shrinks on scroll and when it wraps on
+     a phone. Published as a CSS variable so other sticky bars can sit under it. */
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty(
+        "--header-height",
+        `${element.offsetHeight}px`,
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   async function signOut() {
     setSigningOut(true);
     try {
@@ -50,7 +67,7 @@ export function SiteHeader() {
   }
 
   return (
-    <header className={`${styles.header} ${scrolled ? styles.scrolled : ""}`}>
+    <header ref={header} className={`${styles.header} ${scrolled ? styles.scrolled : ""}`}>
       <div className={styles.bar}>
         <Link href="/" className={styles.wordmark}>
           Screen<span className={styles.wordmarkAccent}>Book</span>
