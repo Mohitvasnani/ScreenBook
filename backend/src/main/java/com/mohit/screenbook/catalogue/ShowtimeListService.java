@@ -6,6 +6,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 /**
@@ -40,6 +42,41 @@ public class ShowtimeListService {
         return showtimes.upcomingRows(cinemaId, limit).stream()
                 .map(row -> priced(row, now))
                 .toList();
+    }
+
+    /**
+     * What is on at a cinema on one calendar day, by the cinema's own calendar.
+     *
+     * The day is a LocalDate and the zone comes from the cinema, so "the 5th" in
+     * Jaipur is 18:30 UTC on the 4th to 18:30 UTC on the 5th, and the same
+     * request means the same screenings whoever asks from wherever. Worked out
+     * here rather than in the query because it is a rule about calendars, not
+     * about rows.
+     *
+     * A day in the past comes back empty, not as an error: nothing on it can be
+     * booked, and the question "what is on" has an honest empty answer.
+     */
+    @Transactional(readOnly = true)
+    public List<ShowtimeSummary> onDay(long cinemaId, LocalDate date, int limit) {
+        Instant now = clock.instant();
+        ZoneId zone = showtimes.cinemaZone(cinemaId);
+
+        return showtimes.rowsOnDay(
+                        cinemaId,
+                        now,
+                        date.atStartOfDay(zone).toInstant(),
+                        date.plusDays(1).atStartOfDay(zone).toInstant(),
+                        limit)
+                .stream()
+                .map(row -> priced(row, now))
+                .toList();
+    }
+
+    /** The days that still have something on, for the date strip. */
+    @Transactional(readOnly = true)
+    public List<ShowtimeDay> days(long cinemaId) {
+        Instant now = clock.instant();
+        return showtimes.daysFrom(cinemaId, now, showtimes.cinemaZone(cinemaId));
     }
 
     /**

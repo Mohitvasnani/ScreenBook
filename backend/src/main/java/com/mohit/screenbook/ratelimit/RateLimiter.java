@@ -1,13 +1,19 @@
 package com.mohit.screenbook.ratelimit;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -26,6 +32,13 @@ import java.util.List;
  * Fails open. If Redis cannot be reached the request is allowed and a warning
  * is logged: losing rate limiting for a while is a better failure than losing
  * bookings.
+ *
+ * A denial is remembered in this process for as long as Redis said to wait. A
+ * caller hammering a refused endpoint then costs no Redis commands until a
+ * token exists, which matters on Upstash, where each call to the script is five
+ * commands against a monthly allowance. It can only refuse what Redis would
+ * have refused: the wait is the time until the bucket holds a token again.
+ * Each app instance remembers its own, so two instances may each ask Redis once.
  */
 @Component
 public class RateLimiter {
@@ -73,15 +86,40 @@ public class RateLimiter {
             new DefaultRedisScript<>(TOKEN_BUCKET, Long.class);
 
     private final StringRedisTemplate redis;
+    private final Clock clock;
     private final Counter allowed;
     private final Counter denied;
+    private final Counter deniedLocally;
     private final Counter unavailable;
 
+    /* Key to the epoch millisecond until which that caller is refused. Bounded,
+       so a stream of distinct keys cannot grow it without limit. Null when the
+       local check is off. */
+    private final Cache<String, Long> refusals;
+
+    /* Without the local check, which is what the tests that count Redis calls
+       want. */
     RateLimiter(StringRedisTemplate redis, MeterRegistry meters) {
+        this(redis, meters, Clock.systemUTC(), false);
+    }
+
+    @Autowired
+    RateLimiter(StringRedisTemplate redis,
+                MeterRegistry meters,
+                Clock clock,
+                @Value("${screenbook.ratelimit.local-denial:true}") boolean localDenial) {
         this.redis = redis;
+        this.clock = clock;
         this.allowed = decisions(meters, "allowed");
         this.denied = decisions(meters, "denied");
+        this.deniedLocally = decisions(meters, "denied_local");
         this.unavailable = decisions(meters, "unavailable");
+        this.refusals = localDenial
+                ? Caffeine.newBuilder()
+                        .maximumSize(10_000)
+                        .expireAfterWrite(Duration.ofHours(1))
+                        .build()
+                : null;
     }
 
     /* Tagged by outcome only. A key tag would grow with every caller. */
@@ -107,6 +145,19 @@ public class RateLimiter {
             throw new IllegalArgumentException(
                     "capacity must be at least 1 and refillPerSecond above 0");
         }
+
+        if (refusals != null) {
+            Long until = refusals.getIfPresent(key);
+            if (until != null) {
+                long leftMillis = until - clock.millis();
+                if (leftMillis > 0) {
+                    deniedLocally.increment();
+                    return Decision.denied((leftMillis + 999) / 1000);
+                }
+                refusals.invalidate(key);
+            }
+        }
+
         try {
             Long retryAfter = redis.execute(SCRIPT, List.of(key),
                     Integer.toString(capacity), Double.toString(refillPerSecond));
@@ -115,6 +166,9 @@ public class RateLimiter {
                 return Decision.PERMITTED;
             }
             denied.increment();
+            if (refusals != null) {
+                refusals.put(key, clock.millis() + retryAfter * 1000);
+            }
             return Decision.denied(retryAfter);
         } catch (DataAccessException e) {
             unavailable.increment();

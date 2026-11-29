@@ -57,9 +57,17 @@ public class CinemaController {
      * required parameter because the globe's opening state shows both markets
      * at once, and an unknown code is an empty list rather than a 400, for the
      * reason CinemaQuery.inCountry gives.
+     *
+     * filmId narrows to the cinemas with a screening of that film still to
+     * come, and combines with country. Optional, so the calls that exist are
+     * unchanged.
      */
     @GetMapping
-    public List<CinemaSummary> list(@RequestParam(required = false) String country) {
+    public List<CinemaSummary> list(@RequestParam(required = false) String country,
+                                    @RequestParam(required = false) Long filmId) {
+        if (filmId != null) {
+            return cinemas.showing(filmId, country);
+        }
         return country == null ? cinemas.all() : cinemas.inCountry(country);
     }
 

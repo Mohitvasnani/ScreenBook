@@ -52,10 +52,10 @@ public class BrevoMailer implements Mailer {
                 @Value("${screenbook.mail.brevo.sender-name}") String senderName,
                 @Value("${screenbook.reset.ttl-minutes}") long ttlMinutes) {
 
-        /* Checked here rather than left to fail at send time, because the first
-           reset request would be the only thing that revealed it, and that
-           failure is deliberately swallowed. A misconfigured provider should be
-           loud at startup. */
+        /* Checked here rather than left to fail at send time. A send failure
+           propagates to the caller, and the first request to send mail would be
+           the only thing to reveal a missing key. A misconfigured provider
+           should be loud at startup. */
         if (apiKey.isBlank() || senderEmail.isBlank()) {
             throw new IllegalStateException(
                     "BREVO_API_KEY and BREVO_SENDER_EMAIL are required when "

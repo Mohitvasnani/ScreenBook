@@ -8,7 +8,7 @@ package com.mohit.screenbook.pricing;
  * two of the three. The percentages are identical across tiers, so the map
  * reports those and leaves every seat to carry its own price. The checkout
  * screen, where a hold is always one tier, gets the money version in
- * PricingView instead.
+ * PricingGroupView instead.
  */
 public record PriceRateView(String code, String label, int basisPoints) {
 }

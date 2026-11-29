@@ -203,6 +203,49 @@ public class ShowtimeQuery {
               AND st.starts_at <= :until
             """;
 
+    /* One calendar day at one cinema, still ahead of now.
+
+       The day arrives as two instants worked out in Java from the cinema's own
+       timezone, not as a date compared in SQL. "Starts on the 5th" depends on
+       whose 5th, and a cast in the query would have to repeat the zone rule
+       the pricing code already owns. Two instants make the zone a decision
+       taken once, above, and leave this as a range scan on
+       showtime_unique_slot.
+
+       Half open, [dayStart, dayEnd), so a 00:00 screening belongs to the day it
+       starts and never to two. The now bound is separate because it is a
+       different question: today's finished screenings are not on sale. */
+    private static final String ON_DAY = SELECT_SHOWTIME + """
+            WHERE sc.cinema_id  = :cinemaId
+              AND st.starts_at  > :now
+              AND st.starts_at >= :dayStart
+              AND st.starts_at <  :dayEnd
+            ORDER BY st.starts_at
+            LIMIT :limit
+            """;
+
+    /* Which days have anything on, for the date strip. Grouped in SQL because
+       the count per day is the answer, and fetching every row to count in Java
+       would move a cinema's whole fortnight to learn eleven numbers.
+
+       The zone is bound as text and applied to the column: timestamptz AT TIME
+       ZONE gives the wall clock in that zone, and the cast to date drops the
+       time. GROUP BY 1 is the first select item, the date, so it is written
+       once. */
+    private static final String DAYS = """
+            SELECT CAST(st.starts_at AT TIME ZONE CAST(:zone AS text) AS date) AS day,
+                   count(*)                                                   AS showtimes
+            FROM showtime st
+            JOIN screen sc ON sc.id = st.screen_id
+            WHERE sc.cinema_id = :cinemaId
+              AND st.starts_at > :now
+            GROUP BY 1
+            ORDER BY 1
+            """;
+
+    private static final String CINEMA_ZONE =
+            "SELECT timezone FROM cinema WHERE id = :cinemaId";
+
     private static final String CINEMA_EXISTS =
             "SELECT exists(SELECT 1 FROM cinema WHERE id = :cinemaId)";
 
@@ -228,6 +271,56 @@ public class ShowtimeQuery {
             throw new NotFoundException("No cinema with id %d.".formatted(cinemaId));
         }
         return rows;
+    }
+
+    /**
+     * The cinema's timezone, which is also the existence check: a cinema that
+     * is not there has no zone, and that is the 404. Used by the day queries,
+     * which cannot know what "the 5th" means without it.
+     */
+    @Transactional(readOnly = true)
+    public ZoneId cinemaZone(long cinemaId) {
+        return jdbc.sql(CINEMA_ZONE)
+                .param("cinemaId", cinemaId)
+                .query(String.class)
+                .optional()
+                .map(ZoneId::of)
+                .orElseThrow(() -> new NotFoundException(
+                        "No cinema with id %d.".formatted(cinemaId)));
+    }
+
+    /**
+     * The screenings starting inside [dayStart, dayEnd) that are still ahead of
+     * now. An empty list is a real answer here, and the caller has already
+     * proved the cinema exists by asking for its zone.
+     *
+     * OffsetDateTime in UTC for every instant, never an Instant, for the reason
+     * cheapestInWindow explains below.
+     */
+    @Transactional(readOnly = true)
+    public List<ShowtimeRow> rowsOnDay(long cinemaId, Instant now,
+                                       Instant dayStart, Instant dayEnd, int limit) {
+        return jdbc.sql(ON_DAY)
+                .param("cinemaId", cinemaId)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("dayStart", dayStart.atOffset(ZoneOffset.UTC))
+                .param("dayEnd", dayEnd.atOffset(ZoneOffset.UTC))
+                .param("limit", limit)
+                .query(ShowtimeQuery::toRow)
+                .list();
+    }
+
+    /** The days that still have screenings, in the cinema's own calendar. */
+    @Transactional(readOnly = true)
+    public List<ShowtimeDay> daysFrom(long cinemaId, Instant now, ZoneId zone) {
+        return jdbc.sql(DAYS)
+                .param("cinemaId", cinemaId)
+                .param("now", now.atOffset(ZoneOffset.UTC))
+                .param("zone", zone.getId())
+                .query((rs, rowNum) -> new ShowtimeDay(
+                        rs.getObject("day", LocalDate.class),
+                        rs.getInt("showtimes")))
+                .list();
     }
 
     /**

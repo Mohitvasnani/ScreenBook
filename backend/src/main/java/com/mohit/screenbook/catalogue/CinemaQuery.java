@@ -88,6 +88,31 @@ public class CinemaQuery {
     private static final String ALL_IN_COUNTRY =
             ALL_TEMPLATE.formatted("WHERE ci.country = :country");
 
+    /* Cinemas with at least one screening of one film still to come.
+
+       EXISTS rather than a join to showtime. A join would return the cinema
+       once per matching screening, and the GROUP BY above would then hide the
+       duplicates while count(sc.id) counted the screens wrongly. EXISTS asks
+       the yes or no question and stops at the first hit.
+
+       The inner aliases are s and st, not sc, because the outer query already
+       owns sc. starts_at > now() is the same test the listing uses, so "shows
+       this film" and "has a listing for it" cannot disagree. */
+    private static final String SHOWING = """
+            EXISTS (SELECT 1
+                      FROM showtime st
+                      JOIN screen s ON s.id = st.screen_id
+                     WHERE s.cinema_id = ci.id
+                       AND st.film_id  = :filmId
+                       AND st.starts_at > now())
+            """;
+
+    private static final String ALL_SHOWING =
+            ALL_TEMPLATE.formatted("WHERE " + SHOWING);
+
+    private static final String ALL_IN_COUNTRY_SHOWING =
+            ALL_TEMPLATE.formatted("WHERE ci.country = :country AND " + SHOWING);
+
     /* One row per city, for the globe's planet state and the city chips.
 
        40 rows and about 4KB against 980 rows and 170KB, answering the question
@@ -264,6 +289,26 @@ public class CinemaQuery {
     @Transactional(readOnly = true)
     public List<CinemaSummary> inCountry(String country) {
         return jdbc.sql(ALL_IN_COUNTRY)
+                .param("country", country)
+                .query((rs, rowNum) -> toSummary(rs))
+                .list();
+    }
+
+    /**
+     * The cinemas, in one country or all, that have a screening of this film
+     * still to come. An unknown film is an empty list, not a 404: "which
+     * cinemas show film 999" has an honest answer, and it is none.
+     */
+    @Transactional(readOnly = true)
+    public List<CinemaSummary> showing(long filmId, String country) {
+        if (country == null) {
+            return jdbc.sql(ALL_SHOWING)
+                    .param("filmId", filmId)
+                    .query((rs, rowNum) -> toSummary(rs))
+                    .list();
+        }
+        return jdbc.sql(ALL_IN_COUNTRY_SHOWING)
+                .param("filmId", filmId)
                 .param("country", country)
                 .query((rs, rowNum) -> toSummary(rs))
                 .list();

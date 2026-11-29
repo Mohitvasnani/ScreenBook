@@ -12,7 +12,11 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -57,6 +61,10 @@ class RateLimiterTest {
      * atomic. With separate connections, commands really do arrive together.
      */
     private static RateLimiter limiterOn(String host, int port) {
+        return new RateLimiter(templateOn(host, port), METERS);
+    }
+
+    private static StringRedisTemplate templateOn(String host, int port) {
         LettuceClientConfiguration client = LettuceClientConfiguration.builder()
                 .commandTimeout(Duration.ofSeconds(2))
                 .build();
@@ -66,7 +74,68 @@ class RateLimiterTest {
         factory.afterPropertiesSet();
         StringRedisTemplate template = new StringRedisTemplate(factory);
         template.afterPropertiesSet();
-        return new RateLimiter(template, METERS);
+        return template;
+    }
+
+    /** A clock the test can move, so "wait for the refusal to end" takes no time. */
+    private static final class MovableClock extends Clock {
+        private long millis = 1_000_000;
+
+        void advanceSeconds(long seconds) {
+            millis += seconds * 1000;
+        }
+
+        @Override
+        public long millis() {
+            return millis;
+        }
+
+        @Override
+        public Instant instant() {
+            return Instant.ofEpochMilli(millis);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+    }
+
+    /**
+     * A refusal is remembered, so a refused caller costs Redis nothing until
+     * the wait is over. Proved by emptying the bucket behind the limiter's back:
+     * Redis would now say yes, and the limiter still says no, which can only be
+     * its own memory. Moving the clock past the wait then lets the call through.
+     */
+    @Test
+    @DisplayName("a refusal is remembered locally until the wait is over")
+    void remembersARefusal() {
+        StringRedisTemplate template = templateOn(REDIS.getHost(), REDIS.getMappedPort(6379));
+        MovableClock clock = new MovableClock();
+        RateLimiter local = new RateLimiter(template, METERS, clock, true);
+        String key = "rl:test:local:" + UUID.randomUUID();
+
+        assertTrue(local.tryAcquire(key, 1, 0.01).allowed(), "the first token is free");
+
+        RateLimiter.Decision refused = local.tryAcquire(key, 1, 0.01);
+        assertFalse(refused.allowed(), "the bucket is empty, so the second is refused");
+
+        template.delete(key);
+
+        RateLimiter.Decision remembered = local.tryAcquire(key, 1, 0.01);
+        assertFalse(remembered.allowed(),
+                "Redis has forgotten the bucket, so only local memory can refuse this");
+        assertTrue(remembered.retryAfterSeconds() > 0);
+
+        clock.advanceSeconds(refused.retryAfterSeconds() + 1);
+
+        assertTrue(local.tryAcquire(key, 1, 0.01).allowed(),
+                "the wait is over, so Redis is asked again and a fresh bucket says yes");
     }
 
     private static String key() {

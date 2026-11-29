@@ -1,5 +1,6 @@
 package com.mohit.screenbook;
 
+import com.mohit.screenbook.catalogue.ShowtimeDay;
 import com.mohit.screenbook.catalogue.ShowtimeListService;
 import com.mohit.screenbook.catalogue.ShowtimeSummary;
 import com.mohit.screenbook.common.NotFoundException;
@@ -12,6 +13,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -189,6 +192,66 @@ class ShowtimeListingTest {
     @DisplayName("a screening that does not exist is a 404")
     void unknownShowtimeIsNotFound() {
         assertThrows(NotFoundException.class, () -> showtimes.one(-1L));
+    }
+
+    /**
+     * The date selector's contract: a day means that calendar day on the
+     * cinema's own wall clock. Jaipur is UTC+5:30, so a 00:30 screening there is
+     * on the 5th while it is still the 4th in UTC, and a query that cut days at
+     * UTC midnight would put it on the wrong one. The assertion converts each
+     * row back into the cinema's zone for exactly that reason.
+     *
+     * The last day, not the first: today's list shrinks as slots pass, so a test
+     * comparing two reads of it could differ by a screening that started
+     * between the calls.
+     */
+    @Test
+    @DisplayName("a day lists exactly the screenings on that date at the cinema")
+    void aDayIsTheCinemasCalendarDay() {
+        long cinemaId = cinemaId("Cinepolis", "Jaipur");
+        ZoneId jaipur = ZoneId.of("Asia/Kolkata");
+
+        List<ShowtimeDay> days = showtimes.days(cinemaId);
+        assertFalse(days.isEmpty(), "the seeder keeps screenings ahead, so some day has something on");
+
+        ShowtimeDay last = days.getLast();
+        List<ShowtimeSummary> onThatDay = showtimes.onDay(cinemaId, last.date(), 80);
+
+        assertEquals(last.showtimes(), onThatDay.size(),
+                "the strip's count and the day's listing disagree");
+        assertTrue(onThatDay.stream().allMatch(
+                        s -> s.startsAt().atZone(jaipur).toLocalDate().equals(last.date())),
+                "a screening on another date was listed under this one");
+    }
+
+    @Test
+    @DisplayName("the days are in order and none is in the past")
+    void daysAreOrderedAndAhead() {
+        List<ShowtimeDay> days = showtimes.days(cinemaId("Cinepolis", "Jaipur"));
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        for (int i = 0; i < days.size(); i++) {
+            assertFalse(days.get(i).date().isBefore(today), "a past day was offered");
+            if (i > 0) {
+                assertTrue(days.get(i).date().isAfter(days.get(i - 1).date()),
+                        "days are out of order or repeated at position " + i);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a day in the past is an empty list, not an error")
+    void aPastDayIsEmpty() {
+        assertEquals(List.of(),
+                showtimes.onDay(cinemaId("Cinepolis", "Jaipur"), LocalDate.of(2020, 1, 1), 80));
+    }
+
+    @Test
+    @DisplayName("the day queries 404 for a cinema that does not exist")
+    void dayQueriesNeedARealCinema() {
+        assertThrows(NotFoundException.class, () -> showtimes.days(-1L));
+        assertThrows(NotFoundException.class,
+                () -> showtimes.onDay(-1L, LocalDate.of(2026, 12, 5), 80));
     }
 
     private long cinemaId(String name, String city) {
