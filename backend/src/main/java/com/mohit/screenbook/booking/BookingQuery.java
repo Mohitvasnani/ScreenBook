@@ -55,20 +55,11 @@ public class BookingQuery {
             """;
 
     /**
-     * user_id only, never email. booking.email is unverified: matching on it
-     * would let anyone read a stranger's history by signing up with their
-     * address.
+     * Both user queries match user_id only, never email. booking.email is
+     * unverified: matching on it would let anyone read a stranger's history by
+     * signing up with their address.
      *
-     * Ordered newest booking first, and within a booking by seat, so the fold
-     * below keeps both orders without sorting anything in Java.
-     */
-    private static final String BY_USER = SELECT + """
-            WHERE b.user_id = :userId
-            ORDER BY b.booked_at DESC, b.reference, s.row_label, s.seat_number
-            """;
-
-    /**
-     * Soonest first. starts_at > now() is the boundary HoldService uses to
+     * Upcoming: soonest first. starts_at > now() is the boundary HoldService uses to
      * refuse a started screening, so upcoming and still-bookable agree.
      * b.reference breaks ties between two bookings on one screening, which
      * also keeps each booking's rows contiguous for the fold.
@@ -126,10 +117,6 @@ public class BookingQuery {
     }
 
     record Venue(String cinemaName, ZoneId zone) {
-    }
-
-    List<BookingResponse> forUser(UUID userId) {
-        return foldByBooking(BY_USER, userId);
     }
 
     List<BookingResponse> upcomingForUser(UUID userId) {

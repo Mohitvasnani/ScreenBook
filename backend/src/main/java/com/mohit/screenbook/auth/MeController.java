@@ -36,13 +36,7 @@ public class MeController {
         return auth.me(userId(jwt));
     }
 
-    /** Newest first. Guest bookings never appear here, even same-email ones. */
-    @GetMapping("/bookings")
-    public List<BookingResponse> myBookings(@AuthenticationPrincipal Jwt jwt) {
-        return bookings.forUser(userId(jwt));
-    }
-
-    /** Not started yet, soonest first. */
+    /** Not started yet, soonest first. Guest bookings never appear, even same-email ones. */
     @GetMapping("/bookings/upcoming")
     public List<BookingResponse> upcomingBookings(@AuthenticationPrincipal Jwt jwt) {
         return bookings.upcomingForUser(userId(jwt));

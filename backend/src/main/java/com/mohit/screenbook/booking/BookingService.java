@@ -136,12 +136,6 @@ public class BookingService {
         return bookingQuery.byReference(reference);
     }
 
-    /** Signed-in bookings only. See BookingQuery.forUser. */
-    @Transactional(readOnly = true)
-    public List<BookingResponse> forUser(UUID userId) {
-        return bookingQuery.forUser(userId);
-    }
-
     /** Screenings that have not started, soonest first. */
     @Transactional(readOnly = true)
     public List<BookingResponse> upcomingForUser(UUID userId) {

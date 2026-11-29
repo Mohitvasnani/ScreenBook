@@ -68,7 +68,7 @@ class BookingOwnershipTest {
 
         BookingResponse booked = bookAs(userId, session.user().getEmail());
 
-        List<BookingResponse> mine = bookings.forUser(userId);
+        List<BookingResponse> mine = bookings.upcomingForUser(userId);
 
         /* Exactly one, not "contains". The account was created in this test,
            so anything else in the list would mean the query is matching rows
@@ -105,7 +105,8 @@ class BookingOwnershipTest {
         assertEquals(session.user().getEmail(), storedEmail(guest.bookingReference()),
                 "and should carry the same address as the account");
 
-        assertTrue(bookings.forUser(userId).isEmpty(),
+        assertTrue(bookings.upcomingForUser(userId).isEmpty()
+                        && bookings.pastForUser(userId).isEmpty(),
                 "an unverified address must not pull a stranger's booking into my history");
     }
 
