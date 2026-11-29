@@ -1,56 +1,48 @@
 import styles from "@/css/RouteLegend.module.css";
-import { ROUTE_COLOURS, ROUTE_LABELS, routeFigure, type Route } from "@/utils/routes";
+import { money } from "@/utils/format";
+import { ROUTE_COLOURS, ROUTE_LABELS, type RoutePick } from "@/utils/routes";
 
+/* A key for the pin colours, and one line about the route the viewer asked
+   for. Nothing here fetches: a road route is fetched by clicking a pin, so
+   there is no button. The note is the only moving part and the parent decides
+   what it says. */
 export function RouteLegend({
-  routes,
-  loading,
-  failed,
-  onLoadRoads,
+  picks,
+  note,
 }: {
-  routes: Route[];
-  loading: boolean;
-  failed: boolean;
-  onLoadRoads: () => void;
+  picks: RoutePick[];
+  note: string | null;
 }) {
-  if (routes.length === 0) return null;
-
-  const needsRoads = routes.some((route) => !route.road);
+  if (picks.length === 0) return null;
 
   return (
     <div className={styles.legend}>
-      <ul className={styles.rows} aria-label="Routes">
-        {routes.map((route) => (
-          <li key={route.cinema.id} className={styles.row}>
+      <ul className={styles.rows} aria-label="Highlighted cinemas">
+        {picks.map((pick) => (
+          <li key={pick.cinema.id} className={styles.row}>
             <span
               className={styles.swatch}
-              style={{ background: ROUTE_COLOURS[route.kinds[0]] }}
+              style={{ background: ROUTE_COLOURS[pick.kinds[0]] }}
               aria-hidden
             />
             <span className={styles.text}>
               <span className={styles.kind}>
-                {route.kinds.map((kind) => ROUTE_LABELS[kind]).join(", ")}
+                {pick.kinds.map((kind) => ROUTE_LABELS[kind]).join(", ")}
               </span>
-              <span className={styles.name}>{route.cinema.name}</span>
+              <span className={styles.name}>{pick.cinema.name}</span>
             </span>
-            <span className={`${styles.figure} tnum`}>{routeFigure(route)}</span>
+            {pick.cinema.fromPriceMinor !== null && (
+              <span className={`${styles.figure} tnum`}>
+                from {money(pick.cinema.fromPriceMinor, pick.cinema.currency)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
 
-      {needsRoads && (
-        <button
-          type="button"
-          className={styles.button}
-          onClick={onLoadRoads}
-          disabled={loading}
-        >
-          {loading ? "Finding roads..." : "Show road routes"}
-        </button>
-      )}
-
-      {failed && (
+      {note && (
         <p className={styles.note} role="status">
-          Road routes are unavailable right now, so the lines are straight.
+          {note}
         </p>
       )}
     </div>

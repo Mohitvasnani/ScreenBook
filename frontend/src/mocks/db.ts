@@ -14,6 +14,7 @@
   PricingGroup,
      Seat,
      SeatStatus,
+     FilmSuggestion,
      Showtime,
      Tier,
      UnavailableSeat,
@@ -140,6 +141,24 @@ const FILMS = [
   },
 ];
 
+/* The films as the suggest endpoint returns them. The ids are positions in
+   FILMS plus one, which is stable because FILMS is a constant, and the
+   overviews are invented for the same reason the titles are. Every mock film is
+   shown in both countries, so there is no region to model. */
+const OVERVIEWS = [
+  "A police chief and an officer investigate a creature in a remote village.",
+  "Two years after the war, a new threat arrives and there is no third time.",
+  "An elderly miser is visited by three spirits and gets a second chance.",
+];
+
+export const MOCK_FILMS: FilmSuggestion[] = FILMS.map((film, index) => ({
+  id: index + 1,
+  title: film.title,
+  posterPath: film.posterPath,
+  overview: OVERVIEWS[index],
+  runtimeMinutes: film.runtime,
+}));
+
 const RELEASED_ON_BY_TITLE = new Map(
   FILMS.map((film) => [film.title, film.releasedOn] as const),
 );
@@ -164,28 +183,32 @@ const RELEASED_ON_BY_TITLE = new Map(
      { film: 0, screen: 4, hour: 20, minute: 20 },
    ];
    
+   /* Today and the ten days after it, which is the real booking window: the seeder
+      keeps screenbook.seed.days = 11, counting today. */
+   export const MOCK_DAYS = 11;
+
    function showtimesAt(cinema: MockCinema): MockShowtime[] {
-     return SLOTS.flatMap((slot, index) => {
+     return Array.from({ length: MOCK_DAYS }, (_, day) => day).flatMap((day) =>
+       SLOTS.flatMap((slot, index) => {
        if (slot.screen > cinema.screens) return [];
    
-       /* Today at this cinema, in this cinema's own clock, or tomorrow if that slot
-          has already gone. The real seeder keeps a week; one day is enough for a
-          demo and keeps a listing short enough to read.
+       /* This slot on day N at this cinema, in this cinema's own clock, where day 0
+          is today there.
    
           The three steps are the same as V13's SQL and the seeder's: today's date
           where the cinema is, a wall clock reading on it, then a real instant. */
-       const today = localInstant(cinema.timezone, 0, slot.hour, slot.minute);
-       const startsAt =
-         today.getTime() > Date.now()
-           ? today
-           : localInstant(cinema.timezone, 1, slot.hour, slot.minute);
+       const startsAt = localInstant(cinema.timezone, day, slot.hour, slot.minute);
+
+       /* Today's slots that have gone are not listed, as in the seeder, which
+          only inserts starts_at > now(). */
+       if (startsAt.getTime() <= Date.now()) return [];
    
        return [
          {
            /* Cinema in the hundreds, slot in the units, so an id that turns up in
               a URL says which cinema it belongs to. Stable across reloads, which
               the seeded occupancy below depends on. */
-           id: cinema.id * 100 + index + 1,
+           id: cinema.id * 10_000 + day * 100 + index + 1,
            cinemaId: cinema.id,
                       filmTitle: FILMS[slot.film].title,
            posterPath: FILMS[slot.film].posterPath,
@@ -201,7 +224,7 @@ const RELEASED_ON_BY_TITLE = new Map(
            seatsTotal: SEATS_TOTAL,
          },
        ];
-     });
+     }));
    }
    
    export const SHOWTIMES: MockShowtime[] = CINEMAS.flatMap(showtimesAt);

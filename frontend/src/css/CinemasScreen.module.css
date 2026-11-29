@@ -407,3 +407,31 @@
   text-transform: uppercase;
   color: var(--color-accent);
 }
+
+/* The film filter chip: what is being filtered by, in words, with the film's
+   description underneath and the way out. Clamped to three lines so a long
+   description cannot push the rest of the panel off the screen. */
+.filmNote {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 440px;
+}
+
+.filmNoteTitle {
+  color: var(--color-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.filmNoteText {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-n700);
+  font-size: 13px;
+  line-height: 1.4;
+}

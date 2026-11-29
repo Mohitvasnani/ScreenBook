@@ -5,7 +5,26 @@
    export type SeatStatus = "AVAILABLE" | "HELD" | "BOOKED";
    export type HoldStatus = "ACTIVE" | "EXPIRED" | "CONVERTED";
    
-   export interface Showtime {
+   /* One row of GET /api/showtimes/days: a calendar day at one cinema, on that
+   cinema's own wall calendar, and how many screenings it still has. date is
+   "YYYY-MM-DD" and goes straight back into listShowtimes. Days with nothing
+   left are not sent. */
+/* One row of GET /api/films/suggest. overview is the film's description, for
+   display only: nothing searches on it. */
+export interface FilmSuggestion {
+  id: number;
+  title: string;
+  posterPath: string | null;
+  overview: string | null;
+  runtimeMinutes: number;
+}
+
+export interface ShowtimeDay {
+  date: string;
+  showtimes: number;
+}
+
+export interface Showtime {
     id: number;
         /* The cinema this screening is at, so a page reached by showtime id alone
        can still name the building and format the time in its zone. */

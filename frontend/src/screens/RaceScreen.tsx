@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { seatNames } from "@/utils/format";
 import { RequestLane, type LaneResult } from "@/components/RequestLane";
+import { Skeleton } from "@/components/Skeleton";
 import styles from "@/css/RaceScreen.module.css";
 import { useApi } from "@/hooks/useApi";
 import { IS_MOCK } from "@/services/apiConfig";
@@ -13,12 +14,20 @@ import { clockTime, seatLabel } from "@/utils/format";
 
 type Attempt = LaneResult & { holdId?: string };
 
+/* Any point will do. The page needs one cinema and does not care which, so it
+   asks for the single nearest to here instead of downloading every cinema to
+   take the first. */
+const RACE_ORIGIN = { lat: 53.4084, lon: -2.9916 };
+
 export function RaceScreen() {
     /* This page is about one seat at one screening, so which building it is in
      proves nothing either way. It takes the first cinema rather than adding a
      third select: the showtime and seat pickers are the controls that matter
      here, and a cinema picker would just be more to read. */
-     const cinemas = useApi(() => api.listCinemas(), "race-cinemas");
+     const cinemas = useApi(
+       () => api.nearestCinemas(RACE_ORIGIN.lat, RACE_ORIGIN.lon, 1),
+       "race-cinemas",
+     );
      const cinemaId = cinemas.data?.[0]?.id;
    
      const showtimes = useApi(
@@ -33,7 +42,19 @@ export function RaceScreen() {
     () => (showtime ? api.getSeatMap(showtime.id) : Promise.resolve(null)),
     `race-seats:${showtime?.id ?? "none"}`,
   );
-  const free: Seat[] = (seats.data?.seats ?? []).filter((s) => s.status === "AVAILABLE");
+  /* latest, not data: after a run the page reloads the seat map, and data is
+     null while that is in flight. Reading it here emptied the Seat select and
+     disabled Fire on every run. latest keeps the previous seats on screen until
+     the new ones land, and never carries another showtime's seats. */
+  const free: Seat[] = (seats.latest?.seats ?? []).filter((s) => s.status === "AVAILABLE");
+
+  /* Only the first load blanks the controls: three requests in a row, with
+     nothing to show until the last one lands. Once the viewer has touched the
+     showtime, or a reload is running, the controls stay where they are. */
+  const loadingFirst =
+    cinemas.loading ||
+    (cinemaId !== undefined && showtimes.loading) ||
+    (showtimeId === null && showtime !== undefined && seats.latest === null && seats.loading);
 
   const [seatId, setSeatId] = useState<number | null>(null);
   const chosen = free.find((s) => s.id === seatId) ?? free[0];
@@ -98,6 +119,13 @@ export function RaceScreen() {
         requests at once so you can watch exactly one of them win.
       </p>
 
+      {loadingFirst && (
+        <div className={styles.controls} aria-busy aria-label="Loading the race">
+          <Skeleton height="64px" />
+        </div>
+      )}
+
+      {!loadingFirst && (
       <div className={styles.controls}>
         <label className={styles.field}>
           Showtime
@@ -141,6 +169,7 @@ export function RaceScreen() {
           {firing ? "Firing..." : "Fire both requests"}
         </button>
       </div>
+      )}
 
       <div className={styles.lanes}>
         <RequestLane name="A" result={lanes[0]} firing={firing} />

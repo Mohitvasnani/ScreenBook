@@ -107,3 +107,11 @@
     padding: 11px 10px;
   }
 }
+
+/* One line, cut with an ellipsis. For a film's description, which runs to a
+   paragraph and would turn the option into a block. */
+.clamp {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -4,15 +4,18 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import styles from "@/css/CinemaSearch.module.css";
-import type { Cinema, CinemaCity } from "@/types/api";
+import { useApi } from "@/hooks/useApi";
+import { api } from "@/services/apiClient";
+import type { Cinema, CinemaCity, FilmSuggestion } from "@/types/api";
 
 /* Search over what is already here.
 
-   No endpoint. The cinemas are in the browser because the globe draws them
-   all, and the cities are 40 rows from /api/cinemas/cities, so a filter is
-   the whole feature. Film search is the other thing wearing this word and it
-   is a backend job: an ILIKE or trigram query over film, scoped by the
-   cinema's country. It is deliberately not here.
+   Cities and cinemas need no endpoint. The cities are 40 rows from
+   /api/cinemas/cities and the cinemas are whichever country is loaded, so a
+   filter over them is the whole feature. Films are the exception and are
+   searched on the server, because the film table is not in the browser:
+   GET /api/films/suggest, scoped by the chosen country, asked once typing has
+   paused so a word does not cost a request per letter.
 
    This replaces the city chips. A search box that also lists the five biggest
    cities is the same control built twice, and at 127 cinemas in London the
@@ -23,9 +26,11 @@ import type { Cinema, CinemaCity } from "@/types/api";
    by eight cinemas that happen to match the same letters. */
 const CITY_LIMIT = 5;
 const CINEMA_LIMIT = 7;
+const FILM_LIMIT = 4;
 
 type Result =
   | { kind: "city"; key: string; city: CinemaCity }
+  | { kind: "film"; key: string; film: FilmSuggestion }
   | { kind: "cinema"; key: string; cinema: Cinema };
 
 /* Matches on a prefix first, then anywhere. Typing "liv" should offer
@@ -42,12 +47,17 @@ export function CinemaSearch({
   cinemas,
   cities,
   selectedCity,
+  country,
   onPickCity,
+  onPickFilm,
 }: {
   cinemas: Cinema[];
   cities: CinemaCity[];
   selectedCity: string | null;
+  /* The chosen country, or null on the planet view. Scopes the film search. */
+  country: string | null;
   onPickCity: (city: CinemaCity) => void;
+  onPickFilm: (film: FilmSuggestion) => void;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -57,6 +67,27 @@ export function CinemaSearch({
   const holder = useRef<HTMLDivElement>(null);
 
   const needle = query.trim().toLowerCase();
+
+  /* The text the film request is made for, which trails the box by 250 ms.
+     The state is set inside the timer callback, not in the effect body, so it
+     is not a synchronous set-state in an effect. */
+  const [settled, setSettled] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(needle), 250);
+    return () => clearTimeout(timer);
+  }, [needle]);
+
+  /* useApi has no "do not fetch yet", so under two characters it resolves an
+     empty list. A failed film search is dropped on purpose: the cities and
+     cinemas still work, and an error row inside a search box is worse than a
+     group that is missing. */
+  const filmFetch = useApi<FilmSuggestion[]>(
+    () =>
+      settled.length < 2
+        ? Promise.resolve([])
+        : api.suggestFilms(settled, country ?? undefined),
+    `films:${settled}:${country ?? "all"}`,
+  );
 
   const results = useMemo<Result[]>(() => {
     if (needle.length < 2) return [];
@@ -92,8 +123,16 @@ export function CinemaSearch({
         cinema,
       }));
 
-    return [...cityHits, ...cinemaHits];
-  }, [cinemas, cities, needle]);
+    /* The server's answer is for the text as it was 250 ms ago, so rows that no
+       longer contain what is in the box are dropped here rather than flashing
+       up for a moment. */
+    const filmHits = (filmFetch.data ?? [])
+      .filter((film) => film.title.toLowerCase().includes(needle))
+      .slice(0, FILM_LIMIT)
+      .map<Result>((film) => ({ kind: "film", key: `film:${film.id}`, film }));
+
+    return [...cityHits, ...filmHits, ...cinemaHits];
+  }, [cinemas, cities, needle, filmFetch.data]);
 
   /* The highlight goes back to the top whenever the list changes underneath
      it, or Enter fires whichever row happens to have inherited the index. */
@@ -123,6 +162,14 @@ export function CinemaSearch({
          what the page is showing. */
       setQuery(result.city.city);
       onPickCity(result.city);
+      return;
+    }
+
+    if (result.kind === "film") {
+      /* Like a city, the film stays in the box: it is now the filter the page
+         is showing, and clearing the input would make the control forget it. */
+      setQuery(result.film.title);
+      onPickFilm(result.film);
       return;
     }
 
@@ -173,9 +220,9 @@ export function CinemaSearch({
         aria-activedescendant={
           expanded ? `${listId}-${active}` : undefined
         }
-        aria-label="Search cities and cinemas"
+        aria-label="Search cities, films and cinemas"
         placeholder={
-          selectedCity ? `Showing ${selectedCity}. Search again` : "Search a city or cinema"
+          selectedCity ? `Showing ${selectedCity}. Search again` : "Search a city, film or cinema"
         }
         value={query}
         onChange={(event) => {
@@ -222,6 +269,16 @@ export function CinemaSearch({
                     {result.city.cinemaCount}{" "}
                     {result.city.cinemaCount === 1 ? "cinema" : "cinemas"} ·{" "}
                     {result.city.state}
+                  </span>
+                </>
+              ) : result.kind === "film" ? (
+                <>
+                  <span className={styles.name}>{result.film.title}</span>
+                  {/* The description is display only: it helps tell two films
+                      apart and nothing searches on it. One line, cut short. */}
+                  <span className={`${styles.meta} ${styles.clamp}`}>
+                    Film · {result.film.runtimeMinutes} min
+                    {result.film.overview ? ` · ${result.film.overview}` : ""}
                   </span>
                 </>
               ) : (

@@ -18,9 +18,13 @@
     HoldStatus,
     NearestCinema,
     SeatMap,
+    FilmSuggestion,
     Showtime,
+    ShowtimeDay,
     UnavailableSeat,
   } from "@/types/api";
+  import { dateAt } from "@/utils/format";
+  import { MOCK_FILMS } from "./db";
   import { CINEMAS, cinemaById, nearest, toDetail, toSummary, cities, within } from "./cinemas";
   import {
     createBooking,
@@ -133,11 +137,41 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
     http.get("/api/cinemas", async ({ request }) => {
       await delay(LATENCY_MS);
 
-      const country = new URL(request.url).searchParams.get("country");
-      const rows = CINEMAS.map(toSummary);
-      const body: Cinema[] =
-        country === null ? rows : rows.filter((c) => c.country === country);
+      const params = new URL(request.url).searchParams;
+      const country = params.get("country");
+      const filmId = params.get("filmId");
 
+      /* filmId keeps the cinemas with a screening of that film still to come,
+         which in the mock is a showtime of that title after now. */
+      const film = filmId === null ? null : MOCK_FILMS.find((f) => f.id === Number(filmId));
+      const showing = (cinemaId: number) =>
+        showtimesForCinema(cinemaId).some(
+          (s) =>
+            s.filmTitle === film?.title && new Date(s.startsAt).getTime() > Date.now(),
+        );
+
+      const rows = CINEMAS.map(toSummary);
+      const body: Cinema[] = rows
+        .filter((c) => country === null || c.country === country)
+        .filter((c) => filmId === null || showing(c.id));
+
+      return HttpResponse.json(body);
+    }),
+
+    /* Title contains the text, prefix matches first, as the real query orders
+       them. The mock films are in both countries, so country changes nothing. */
+    http.get("/api/films/suggest", async ({ request }) => {
+      await delay(LATENCY_MS);
+
+      const text = (new URL(request.url).searchParams.get("q") ?? "").trim().toLowerCase();
+      if (text.length < 2) return HttpResponse.json([] as FilmSuggestion[]);
+
+      const body = MOCK_FILMS.filter((f) => f.title.toLowerCase().includes(text)).sort(
+        (a, b) =>
+          Number(b.title.toLowerCase().startsWith(text)) -
+            Number(a.title.toLowerCase().startsWith(text)) ||
+          a.title.localeCompare(b.title),
+      );
       return HttpResponse.json(body);
     }),
 
@@ -354,15 +388,72 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
         );
       }
 
-      if (!cinemaById(cinemaId)) {
+      const cinema = cinemaById(cinemaId);
+      if (!cinema) {
         return notFound("/api/showtimes", `No cinema with id ${cinemaId}.`);
       }
 
-      const body: Showtime[] = showtimesForCinema(cinemaId).map((showtime) => ({
+      /* Optional, like the real parameter. A value that is not a date is a 400
+         from Spring before any controller code runs. */
+      const date = new URL(request.url).searchParams.get("date");
+      if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return badRequest(
+          "/api/showtimes",
+          `Failed to convert value of type 'java.lang.String' to required type 'java.time.LocalDate'; Parse attempt failed for value [${date}]`,
+        );
+      }
+
+      /* Upcoming only, soonest first, as the real query is. With a date it is
+         that calendar day by the cinema's own clock, uncapped; without one it
+         is the soonest twelve. */
+      const now = Date.now();
+      const upcoming = showtimesForCinema(cinemaId)
+        .filter((showtime) => new Date(showtime.startsAt).getTime() > now)
+        .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+      const chosen =
+        date === null
+          ? upcoming.slice(0, 12)
+          : upcoming.filter(
+              (showtime) => dateAt(showtime.startsAt, cinema.timezone) === date,
+            );
+
+      const body: Showtime[] = chosen.map((showtime) => ({
         ...showtime,
         ...fromPriceFor(showtime.id),
         seatsAvailable: seatsAvailableFor(showtime.id),
       }));
+      return HttpResponse.json(body);
+    }),
+
+    /* Registered before /:showtimeId, or "days" would be read as an id. */
+    http.get("/api/showtimes/days", async ({ request }) => {
+      await delay(LATENCY_MS);
+
+      const raw = new URL(request.url).searchParams.get("cinemaId");
+      if (raw === null) {
+        return badRequest(
+          "/api/showtimes/days",
+          "Required request parameter 'cinemaId' for method parameter type long is not present.",
+        );
+      }
+
+      const cinemaId = Number(raw);
+      const cinema = Number.isInteger(cinemaId) ? cinemaById(cinemaId) : undefined;
+      if (!cinema) {
+        return notFound("/api/showtimes/days", `No cinema with id ${raw}.`);
+      }
+
+      const now = Date.now();
+      const counts = new Map<string, number>();
+      for (const showtime of showtimesForCinema(cinemaId)) {
+        if (new Date(showtime.startsAt).getTime() <= now) continue;
+        const day = dateAt(showtime.startsAt, cinema.timezone);
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+      }
+
+      const body: ShowtimeDay[] = [...counts.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([date, showtimes]) => ({ date, showtimes }));
       return HttpResponse.json(body);
     }),
 

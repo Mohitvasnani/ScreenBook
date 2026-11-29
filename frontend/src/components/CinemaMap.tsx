@@ -11,12 +11,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import styles from "@/css/CinemaMap.module.css";
-import type { Cinema } from "@/types/api";
+import type { Cinema, CinemaCity } from "@/types/api";
 import {
   framePadding,
   GROUND_BEARING,
   RADIUS_PITCH,
-  GROUND_PITCH,
   COUNTRY_PITCH,
   CITY_PITCH,
   PLANET,
@@ -25,7 +24,7 @@ import {
 } from "@/utils/markets";
 
 
-import {ROUTE_COLOURS, routeFigure, type Route} from "@/utils/routes";
+import {ROUTE_COLOURS, routeFigure, type Route, type RoutePick} from "@/utils/routes";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
@@ -58,10 +57,6 @@ const countriesUrl = (key: string) =>
 
 /* The zoom at which city pins hand over to individual cinemas. */
 const PIN_HANDOVER = 8;
-
-/* Where a cinema click lands: close enough to see the building's street, not
-   so close that there is no sense of where in the city it is. */
-const STREET_ZOOM = 16;
 
 /* Below this, MapTiler's own labels do not exist. See the sweep in style.load. */
 const BASEMAP_LABELS_FROM = 6;
@@ -122,6 +117,7 @@ function featuresFor(
   cinemas: Cinema[],
   market: Market | null,
   inRadius: Set<number> | null,
+  notes: Record<number, string>,
 ): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
@@ -139,6 +135,9 @@ function featuresFor(
           city: cinema.city,
           screenCount: cinema.screenCount,
           inRadius: inRadius === null || inRadius.has(cinema.id),
+          /* The pick and the from-price, for the popup. Only cinemas inside a
+             radius have one. */
+          note: notes[cinema.id],
         },
       })),
   };
@@ -262,12 +261,12 @@ function routesFor(
     features.push(
       {
         type: "Feature",
-        properties: { kind: route.kinds[0] },
+        properties: { kind: route.kind ?? "other" },
         geometry: { type: "LineString", coordinates: path },
       },
       {
         type: "Feature",
-        properties: { kind: route.kinds[0], label: routeFigure(route) },
+        properties: { kind: route.kind ?? "other", label: routeFigure(route) },
         geometry: { type: "Point", coordinates: middleOf(path) },
       },
     );
@@ -276,50 +275,61 @@ function routesFor(
   return { type: "FeatureCollection", features };
 }
 
-/* One point per city, at the mean of its cinemas.
+/* One point per picked cinema, carrying the kind that colours it and the label
+   drawn beside it. A cinema that wins two categories is one point, coloured by
+   its first kind, which is also how the legend keys it. */
+function picksFor(
+  picks: RoutePick[],
+  notes: Record<number, string>,
+): FeatureCollection<Point> {
+  return {
+    type: "FeatureCollection",
+    features: picks.map(
+      (pick): Feature<Point> => ({
+        type: "Feature",
+        properties: {
+          kind: pick.kinds[0],
+          label: [pick.cinema.name, notes[pick.cinema.id]].filter(Boolean).join("\n"),
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [pick.cinema.longitude, pick.cinema.latitude],
+        },
+      }),
+    ),
+  };
+}
+
+/* One point per city, from the server's rollup of 40 rows.
 
    This replaces MapLibre's clustering, which grouped by pixel distance: a
    grouping that changes when the camera moves and means nothing on its own.
    A city is a grouping that exists in the world, it is what the list below is
    grouped by, and it is the thing a viewer wants to click.
 
-   A mean of longitudes is wrong for a city straddling the antimeridian.
-   Neither country comes near it. */
-function citiesFor(cinemas: Cinema[], market: Market | null): FeatureCollection<Point> {
-  const cities = new Map<string, { count: number; lon: number; lat: number }>();
-
-  for (const cinema of cinemas) {
-    if (!inMarket(cinema, market)) continue;
-    const seen = cities.get(cinema.city);
-    if (seen) {
-      seen.count += 1;
-      seen.lon += cinema.longitude;
-      seen.lat += cinema.latitude;
-    } else {
-      cities.set(cinema.city, {
-        count: 1,
-        lon: cinema.longitude,
-        lat: cinema.latitude,
-      });
-    }
-  }
-
+   The position is the server's mean of that city's cinemas. The browser used
+   to compute it from every cinema, which is why it needed every cinema before
+   it could draw the planet. */
+function citiesFor(rows: CinemaCity[], market: Market | null): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
-    features: [...cities.entries()].map(([name, city]) => ({
-      type: "Feature",
-      geometry: {
-        type: "Point",
-        coordinates: [city.lon / city.count, city.lat / city.count],
-      },
-      properties: { name, count: city.count },
-    })),
+    features: rows
+      .filter((row) => market === null || row.country === market)
+      .map((row) => ({
+        type: "Feature",
+        geometry: {
+          type: "Point",
+          coordinates: [row.longitude, row.latitude],
+        },
+        properties: { name: row.city, count: row.cinemaCount },
+      })),
   };
 }
 
 /* The rows the camera should be able to see. */
 function boundsOf(
   cinemas: Cinema[],
+  cityRows: CinemaCity[],
   market: Market | null,
   city: string | null,
 ): LngLatBounds {
@@ -328,6 +338,18 @@ function boundsOf(
     if (!inMarket(cinema, market)) continue;
     if (city !== null && cinema.city !== city) continue;
     bounds.extend([cinema.longitude, cinema.latitude]);
+  }
+
+  /* A country's cinemas load when it is chosen, so for a moment the camera has
+     a selection and no cinemas to frame. The city rollup is already here and
+     frames the same places a little more loosely, which beats flying out to
+     the planet and back in. */
+  if (bounds.isEmpty()) {
+    for (const row of cityRows) {
+      if (market !== null && row.country !== market) continue;
+      if (city !== null && row.city !== city) continue;
+      bounds.extend([row.longitude, row.latitude]);
+    }
   }
   return bounds;
 }
@@ -367,6 +389,7 @@ type View = {
 function frameCamera(
   map: MapLibreMap,
   cinemas: Cinema[],
+  cityRows: CinemaCity[],
   view: View,
   animate: boolean,
 ) {
@@ -388,7 +411,7 @@ function frameCamera(
 
   const bounds =
     view.market !== null || view.city !== null
-      ? boundsOf(cinemas, view.market, view.city)
+      ? boundsOf(cinemas, cityRows, view.market, view.city)
       : null;
 
   if (bounds && !bounds.isEmpty()) {
@@ -414,6 +437,7 @@ function frameCamera(
 
 export function CinemaMap({
   cinemas,
+  cityRows,
   market,
   city,
   origin,
@@ -421,9 +445,17 @@ export function CinemaMap({
   inRadiusIds,
   focus,
   routes,
+  picks,
+  pinNotes,
   onPickCity,
+  onPickCinema,
 }: {
+  /* The cinemas loaded so far, which is the chosen country's and nothing
+     before one is chosen. The map must survive this array changing, so the
+     build effect below does not depend on it. */
   cinemas: Cinema[];
+  /* The 40-row rollup. It draws the planet, so the planet needs no cinemas. */
+  cityRows: CinemaCity[];
   market: Market | null;
   city: string | null;
   origin: { lat: number; lon: number } | null;
@@ -434,8 +466,16 @@ export function CinemaMap({
      the parent, or the update effect below runs on every render. */
   inRadiusIds: number[];
   focus: "selection" | "radius";
+  /* The route to the cinema the viewer clicked: none, or one. */
   routes: Route[];
+  /* The cinemas that won a category in the radius result, drawn in their own
+     colour. Memoise it in the parent. */
+  picks: RoutePick[];
+  /* Cinema id to the line the popup and the pick labels show, such as
+     "Cheapest · from £6.50". Memoise it in the parent too. */
+  pinNotes: Record<number, string>;
   onPickCity: (city: string) => void;
+  onPickCinema: (cinemaId: number) => void;
 }) {
   const router = useRouter();
   const holder = useRef<HTMLDivElement>(null);
@@ -443,7 +483,12 @@ export function CinemaMap({
   const readyRef = useRef(false);
   const viewRef = useRef<View>({ market, city, origin, radiusMetres, focus });
   const pickRef = useRef(onPickCity);
+  const selectRef = useRef(onPickCinema);
   const routesRef = useRef(routes);
+  const cinemasRef = useRef(cinemas);
+  const cityRowsRef = useRef(cityRows);
+  const picksRef = useRef(picks);
+  const notesRef = useRef(pinNotes);
 
   /* Declared first so it runs first: effects fire in declaration order, so
      these are current before the map is built.
@@ -456,10 +501,15 @@ export function CinemaMap({
   useEffect(() => {
     viewRef.current = { market, city, origin, radiusMetres, focus };
     pickRef.current = onPickCity;
+    selectRef.current = onPickCinema;
     routesRef.current = routes;
+    cinemasRef.current = cinemas;
+    cityRowsRef.current = cityRows;
+    picksRef.current = picks;
+    notesRef.current = pinNotes;
   });
   useEffect(() => {
-    if (!MAPTILER_KEY || !holder.current || cinemas.length === 0) return;
+    if (!MAPTILER_KEY || !holder.current) return;
 
     const css = getComputedStyle(document.documentElement);
     const accent = colour(css.getPropertyValue("--color-accent"), "#d64545");
@@ -619,12 +669,12 @@ export function CinemaMap({
     map.on("load", () => {
            map.addSource("cities", {
         type: "geojson",
-        data: citiesFor(cinemas, viewRef.current.market),
+        data: citiesFor(cityRowsRef.current, viewRef.current.market),
       });
 
       map.addSource("cinemas", {
         type: "geojson",
-        data: featuresFor(cinemas, viewRef.current.market, null),
+        data: featuresFor(cinemasRef.current, viewRef.current.market, null, notesRef.current),
       });
 
       map.addSource("radius", {
@@ -640,6 +690,11 @@ export function CinemaMap({
     map.addSource("routes", {
       type: "geojson",
       data: routesFor(viewRef.current.origin, routesRef.current),
+    });
+
+    map.addSource("picks", {
+      type: "geojson",
+      data: picksFor(picksRef.current, notesRef.current),
     });
 
       const chip = chipImage("rgba(13, 14, 18, 0.88)", horizon);
@@ -803,6 +858,58 @@ export function CinemaMap({
           "circle-stroke-opacity": ["case", ["get", "inRadius"], 1, 0.3],
         },
       });
+
+      /* The picks, drawn over their own pin in a colour of their own. A second
+         source rather than a property on "cinemas", because that source is
+         rewritten by the camera effect and these change when a radius result
+         arrives. Same radius and stroke as the pin under it, so the click area
+         is the same and the popup still opens. */
+      map.addLayer({
+        id: "cinema-pick",
+        type: "circle",
+        source: "picks",
+        minzoom: PIN_HANDOVER,
+        paint: {
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            "nearest",
+            ROUTE_COLOURS.nearest,
+            "cheapest",
+            ROUTE_COLOURS.cheapest,
+            "furthest",
+            ROUTE_COLOURS.furthest,
+            accent,
+          ],
+          "circle-radius": 6,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": surface,
+        },
+      });
+
+      /* A permanent label on the picks, and only the picks. Three labels never
+         clutter the map, and a label on every cinema in a 15 km radius would,
+         and there is no hover on a phone. Every other cinema gets the same
+         information in its popup. */
+      map.addLayer({
+        id: "cinema-pick-label",
+        type: "symbol",
+        source: "picks",
+        minzoom: PIN_HANDOVER,
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Bold", "Open Sans Bold", "Arial Unicode MS Bold"],
+          "text-size": 12,
+          "text-anchor": "top",
+          "text-offset": [0, 0.9],
+          "text-max-width": 12,
+        },
+        paint: {
+          "text-color": ink,
+          "text-halo-color": space,
+          "text-halo-width": 1.5,
+        },
+      });
             /* Ink, not accent. Accent means "a cinema" everywhere else on this map,
          and the one thing on screen that is not a cinema should not borrow its
          colour. No pulse either: the city pins pulse to invite a click and
@@ -856,7 +963,7 @@ export function CinemaMap({
       /* Covers the race where the viewer picks a country before the style has
          finished loading. Not animated: the map has only just appeared and
          there is nothing to fly from. */
-      frameCamera(map, cinemas, viewRef.current, false);
+      frameCamera(map, cinemasRef.current, cityRowsRef.current, viewRef.current, false);
       readyRef.current = true;
     });
 
@@ -871,33 +978,19 @@ export function CinemaMap({
       });
     }
 
-    /* A popup, not a navigation, and a camera move as well.
-
-       The popup decision stands: on a map, a click that leaves the page feels
-       like a trap, so the cinema gets named and the viewer decides. The flyTo
-       completes the journey the wave set out to make, planet to street with
-       no seam in it.
-
-       flyTo first and popup second, deliberately: a popup is anchored to a
-       coordinate rather than to the screen, so it rides the animation down
-       and the thing you clicked stays named the whole way. */
+    /* A popup, not a navigation, and no camera move. On a map, a click that
+       leaves the page feels like a trap, so the cinema gets named and the
+       viewer decides. Zooming on the same click would push the origin and the
+       route off screen just as they are asked for. */
     map.on("click", "cinema", (event) => {
       const feature = event.features?.[0];
       if (!feature) return;
 
       const at = (feature.geometry as Point).coordinates as [number, number];
 
-      map.flyTo({
-        center: at,
-        /* Never zoom out. Clicking a dot you are already on top of should not
-           throw you backwards. */
-        zoom: Math.max(map.getZoom(), STREET_ZOOM),
-        pitch: GROUND_PITCH,
-        /* The target sits below the middle of the canvas so the popup, which
-           opens upwards, has somewhere to be. */
-        offset: [0, 70],
-        duration: 2200,
-      });
+      /* The click is also the request for a route. The screen decides what to
+         do with it, since it holds the origin and the fetch. */
+      selectRef.current(Number(feature.properties?.id));
 
       new Popup({ offset: 12, closeButton: false })
         .setLngLat(at)
@@ -908,6 +1001,7 @@ export function CinemaMap({
               name: string;
               city: string;
               screenCount: number;
+              note?: string;
             },
             (href) => router.push(href),
           ),
@@ -930,7 +1024,7 @@ export function CinemaMap({
       mapRef.current = null;
       map.remove();
     };
-  }, [cinemas, router]);
+  }, [router]);
 
     /* Props changed, so the live map is updated in place: new data into the
      existing sources, and one camera move. Nothing is rebuilt.
@@ -948,10 +1042,10 @@ export function CinemaMap({
     const inRadius = origin === null ? null : new Set(inRadiusIds);
 
     (map.getSource("cities") as GeoJSONSource | undefined)?.setData(
-      citiesFor(cinemas, market),
+      citiesFor(cityRows, market),
     );
     (map.getSource("cinemas") as GeoJSONSource | undefined)?.setData(
-      featuresFor(cinemas, market, inRadius),
+      featuresFor(cinemas, market, inRadius, pinNotes),
     );
     (map.getSource("radius") as GeoJSONSource | undefined)?.setData(
       circleFor(origin, radiusMetres),
@@ -961,8 +1055,8 @@ export function CinemaMap({
     );
       
 
-    frameCamera(map, cinemas, { market, city, origin, radiusMetres, focus }, true);
-  }, [cinemas, market, city, origin, radiusMetres, inRadiusIds, focus]);
+    frameCamera(map, cinemas, cityRows, { market, city, origin, radiusMetres, focus }, true);
+  }, [cinemas, cityRows, market, city, origin, radiusMetres, inRadiusIds, pinNotes, focus]);
 
     /* Routes get their own effect, so loading a road route does not re-run
      the camera move above. */
@@ -973,7 +1067,10 @@ export function CinemaMap({
     (map.getSource("routes") as GeoJSONSource | undefined)?.setData(
       routesFor(origin, routes),
     );
-  }, [origin, routes]);
+    (map.getSource("picks") as GeoJSONSource | undefined)?.setData(
+      picksFor(picks, pinNotes),
+    );
+  }, [origin, routes, picks, pinNotes]);
 
   /* No key, no map, and the page is untouched. Someone cloning this repo with
      no MapTiler account gets a working hero rather than a broken one. */
@@ -991,7 +1088,7 @@ export function CinemaMap({
    The navigation is passed in rather than the router, so this stays a plain
    function with no hook rules attached to it. */
 function popupContent(
-  cinema: { id: number; name: string; city: string; screenCount: number },
+  cinema: { id: number; name: string; city: string; screenCount: number; note?: string },
   go: (href: string) => void,
 ): HTMLElement {
   const href = `/cinemas/${cinema.id}`;
@@ -1018,6 +1115,16 @@ function popupContent(
     go(href);
   });
 
-  root.append(name, meta, link);
+  root.append(name, meta);
+
+  /* The pick and the from-price, when the cinema is inside a radius. Text
+     content again, for the same reason as the name. */
+  if (cinema.note) {
+    const note = document.createElement("span");
+    note.textContent = cinema.note;
+    root.append(note);
+  }
+
+  root.append(link);
   return root;
 }

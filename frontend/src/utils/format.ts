@@ -75,10 +75,36 @@
       });
     }
   
-    /* Metres into something a person reads. Under a kilometre rounds to the
-       nearest 50, because a cinema is not located to the metre and "718 m" claims
-       a precision the coordinate does not have. Above it, one decimal. */
-    export function distance(metres: number): string {
-      if (metres < 1000) return `${Math.round(metres / 50) * 50} m`;
-      return `${(metres / 1000).toFixed(1)} km`;
-    }
+    /* Metres into something a person reads, in the units of the country the cinema
+   is in: miles in the UK, kilometres in India. Short distances are metres in
+   both, rounded to the nearest 50, because a cinema is not located to the
+   metre and "718 m" claims a precision the coordinate does not have. */
+export function distance(metres: number, country: "GB" | "IN"): string {
+  /* About a tenth of a mile in the UK, a kilometre in India. */
+  const metresBelow = country === "GB" ? 160 : 1000;
+  if (metres < metresBelow) return `${Math.round(metres / 50) * 50} m`;
+
+  if (country === "GB") return `${(metres / 1609.344).toFixed(1)} mi`;
+  return `${(metres / 1000).toFixed(1)} km`;
+}
+
+
+/* A moment as a calendar date in a zone, "YYYY-MM-DD". en-CA because it is the
+   one locale that prints the date in that order, so it compares and sorts as a
+   string and matches what the date parameter on GET /api/showtimes takes. */
+export function dateAt(iso: string, timeZone: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone });
+}
+
+/* A "YYYY-MM-DD" date as words. A date with no time and no zone has no instant,
+   so it is read as noon UTC and printed in UTC: noon is far enough from either
+   edge that no zone can push it onto a neighbouring day. */
+export function dayWords(
+  date: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  });
+}

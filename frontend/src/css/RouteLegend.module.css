@@ -25,10 +25,12 @@
   gap: 10px;
 }
 
+/* A dot, because it keys a pin colour and no longer a line. */
 .swatch {
-  width: 18px;
-  height: 4px;
-  border-radius: 2px;
+  width: 12px;
+  height: 12px;
+  margin-left: 3px;
+  border-radius: 50%;
 }
 
 .text {
@@ -54,41 +56,7 @@
   white-space: nowrap;
 }
 
-.button {
-  align-self: flex-start;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--color-n400);
-  border-radius: 999px;
-  background: none;
-  color: var(--color-n700);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.button:hover {
-  border-color: var(--color-n500);
-  color: var(--color-ink);
-}
-
-.button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 .note {
   font-size: 13px;
   color: var(--color-n700);
-}
-
-@media (max-width: 860px) {
-  .button {
-    min-height: 44px;
-  }
 }

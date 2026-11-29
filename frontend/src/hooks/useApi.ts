@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 
 import type { ApiError } from "@/services/problemDetails";
 
-type Loaded<T> = { key: string; data: T | null; error: ApiError | Error | null };
+type Loaded<T> = {
+  key: string;
+  nonce: number;
+  data: T | null;
+  error: ApiError | Error | null;
+};
 
 /* Fetch on mount, and again when `key` changes.
 
@@ -22,10 +27,10 @@ export function useApi<T>(fn: () => Promise<T>, key: string) {
 
     fn()
       .then((data) => {
-        if (!cancelled) setLoaded({ key: cacheKey, data, error: null });
+        if (!cancelled) setLoaded({ key, nonce, data, error: null });
       })
       .catch((error: Error) => {
-        if (!cancelled) setLoaded({ key: cacheKey, data: null, error });
+        if (!cancelled) setLoaded({ key, nonce, data: null, error });
       });
 
     return () => {
@@ -35,10 +40,19 @@ export function useApi<T>(fn: () => Promise<T>, key: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cacheKey]);
 
-  const fresh = loaded?.key === cacheKey ? loaded : null;
+  const fresh = loaded?.key === key && loaded.nonce === nonce ? loaded : null;
+
+  /* The last result for this key, whichever reload it came from. During a
+     reload `data` is null, which is right for a screen that must not show
+     stale numbers, and wrong for one that only wants to refresh in place:
+     a select that empties and refills on every reload flickers. Those read
+     `latest`. A different key never shows up here, so a showtime's seats
+     can never be shown for another showtime. */
+  const sameKey = loaded?.key === key ? loaded : null;
 
   return {
     data: fresh?.data ?? null,
+    latest: sameKey?.data ?? null,
     error: fresh?.error ?? null,
     loading: fresh === null,
     reload: () => setNonce((n) => n + 1),

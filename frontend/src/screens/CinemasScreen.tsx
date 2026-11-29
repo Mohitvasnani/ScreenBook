@@ -10,12 +10,18 @@ import { Skeleton } from "@/components/Skeleton";
 import { RouteLegend } from "@/components/RouteLegend";
 import styles from "@/css/CinemasScreen.module.css";
 import { useApi } from "@/hooks/useApi";
-import { useRoadRoutes } from "@/hooks/useRoadRoutes";
+import { useRoadRoute } from "@/hooks/useRoadRoute";
 import { api } from "@/services/apiClient";
-import type { Cinema, CinemaCity, CinemasWithin, NearestCinema } from "@/types/api";
+import type { Cinema, CinemaCity, CinemasWithin, FilmSuggestion } from "@/types/api";
 import { distance, money } from "@/utils/format";
 import { MARKETS,  type Market } from "@/utils/markets";
-import { pickRoutes } from "@/utils/routes";
+import {
+  metresBetween,
+  pickCinemas,
+  ROUTE_LABELS,
+  routeFigure,
+  type Route,
+} from "@/utils/routes";
 
 
 /* Loaded only when this screen renders, for two reasons that happen to have
@@ -88,8 +94,6 @@ function groupByCity(cinemas: Cinema[]): [string, Cinema[]][] {
 }
 
 export function CinemasScreen() {
-  const { data, error, loading, reload } = useApi(() => api.listCinemas(), "cinemas");
-
   /* 40 rows against 980, and it carries each city's centroid, so one fetch
      answers both halves of search: what to offer, and where to centre a
      radius when the viewer picks one. The browser used to compute those
@@ -100,6 +104,45 @@ export function CinemasScreen() {
   /* Null is the opening state, not a missing value: no country chosen, the
      whole planet on screen, and both countries in the list. */
   const [market, setMarket] = useState<Market | null>(null);
+
+  /* A film picked in the search box. It narrows the cinemas to those with a
+     screening of it still to come, in the chosen country or in both. */
+  const [film, setFilm] = useState<FilmSuggestion | null>(null);
+
+  /* The chosen country's cinemas, and nothing before one is chosen. The planet
+     is drawn from the 40 city rows above, so the opening page no longer pays
+     for 980 cinemas it does not show. useApi has no "do not fetch yet", so
+     with no country the fetch resolves an empty list, the same trick the radius
+     query below uses. The key carries the country, so choosing another one
+     refetches and never shows the last country's cinemas for the new one. */
+  const {
+    data: loadedCinemas,
+    error: cinemasError,
+    loading: cinemasLoading,
+    reload,
+  } = useApi<Cinema[]>(
+    () =>
+      market === null && film === null
+        ? Promise.resolve([])
+        : api.listCinemas(market ?? undefined, film?.id),
+    market === null && film === null
+      ? "cinemas:none"
+      : `cinemas:${market ?? "all"}:${film?.id ?? "any"}`,
+  );
+
+  /* Memoised for the map: its camera effect lists this array, and a fresh []
+     every render would move the camera on every keystroke. */
+  const data = useMemo(() => loadedCinemas ?? [], [loadedCinemas]);
+
+  /* Only a chosen country or film can be loading or failing. With neither the
+     empty fetch resolves at once and there is nothing to show about it. */
+  const fetching = market !== null || film !== null;
+  const loading = fetching && cinemasLoading;
+  const error = fetching ? cinemasError : null;
+
+  /* The cinema the viewer clicked on the map. attempt counts clicks so a failed
+     route is retried by clicking the same pin again. */
+  const [selected, setSelected] = useState<{ id: number; attempt: number } | null>(null);
   const [city, setCity] = useState<string | null>(null);
   
     /* Which question the camera should answer. The viewer's last action sets it,
@@ -130,7 +173,7 @@ export function CinemasScreen() {
      for a promise that resolves immediately would be the more complicated
      half. */
   const {
-    data: within,
+    data: withinRaw,
     error: withinError,
     loading: withinLoading,
   } = useApi<CinemasWithin | null>(
@@ -141,10 +184,28 @@ export function CinemasScreen() {
     origin === null ? "within:idle" : `within:${origin.lat},${origin.lon},${radius}`,
   );
 
+  /* With a film chosen, the radius results are narrowed to the cinemas that
+     show it, so the list, the pins and the picks all agree. Until that film's
+     cinemas have loaded the radius results are shown as they came, because
+     filtering by an empty set would flash "no cinemas" at the viewer. */
+  const within = useMemo<CinemasWithin | null>(() => {
+    if (withinRaw === null || film === null || cinemasLoading) return withinRaw;
+    const showing = new Set(data.map((cinema) => cinema.id));
+    return {
+      ...withinRaw,
+      cinemas: withinRaw.cinemas.filter((cinema) => showing.has(cinema.id)),
+      nearestOutside:
+        withinRaw.nearestOutside && showing.has(withinRaw.nearestOutside.id)
+          ? withinRaw.nearestOutside
+          : null,
+    };
+  }, [withinRaw, film, cinemasLoading, data]);
+
   /* Geolocation only. The fetch is not in here, so a failure to locate and a
      failure to query are separate states with separate messages: one is a
      permission the viewer controls, the other is the API being down. */
   async function locate() {
+    setSelected(null);
     setFocus("radius");
     setLocationError(null);
     setLocating(true);
@@ -172,6 +233,7 @@ export function CinemasScreen() {
      country, then correct itself, and the list would flash on every press. */
   function chooseMarket(next: Market) {
     const leaving = next === market;
+    setSelected(null);
     setMarket(leaving ? null : next);
     setCity(null);
     setOrigin(null);
@@ -182,18 +244,32 @@ export function CinemasScreen() {
      chips and the list then agree with what the camera is looking at, which
      they would not if the country stayed unset. */
   function chooseCity(name: string) {
+    setSelected(null);
     setCity(name);
     setOrigin(null);
     setFocus("selection");
     if (market === null) {
-      const found = (data ?? []).find((cinema) => cinema.city === name);
+      /* From the rollup, not from cinemas: none are loaded yet, which is the
+         reason this pin could be clicked on the planet at all. A name shared
+         by both countries takes the first row. */
+      const found = (cityRows ?? []).find((row) => row.city === name);
       if (found) setMarket(found.country);
     }
+  }
+
+  /* Picking a film keeps the country and the city as they are, and narrows
+     within them. The route is dropped because the pins it was drawn for may
+     have just gone. */
+  function chooseFilm(next: FilmSuggestion) {
+    setSelected(null);
+    setFilm(next);
+    setFocus("selection");
   }
 
   /* Picking from search already knows the country, so unlike chooseCity it
      does not have to find a cinema to work it out. */
   function chooseCityRow(row: CinemaCity) {
+    setSelected(null);
     setMarket(row.country);
     setCity(row.city);
     setOrigin(null);
@@ -214,22 +290,85 @@ export function CinemasScreen() {
     [within],
   );
 
-    /* The three picks, from the rows the radius query already returned.
-     Memoised on within: pickRoutes builds a fresh array every call, and
-     useRoadRoutes and CinemaMap both depend on this one. A new array each
-     render would re-run both on every keystroke. */
-  const routes = useMemo(() => pickRoutes(within?.cinemas ?? []), [within]);
+  /* The three picks, from the rows the radius query already returned.
+     Memoised on within: pickCinemas builds a fresh array every call, and the
+     map depends on it. A new array each render would re-run its update effect
+     on every keystroke. */
+  const picks = useMemo(() => pickCinemas(within?.cinemas ?? []), [within]);
 
-  
-  /* Picks with their road route joined on, once one has been fetched. */
-  const {
-    routes: drawnRoutes,
-    loading: roadsLoading,
-    failed: roadsFailed,
-    load: loadRoads,
-  } = useRoadRoutes(routes, origin);
+  /* One line per cinema inside the radius, shown in its popup, and under the
+     name on the three picks. Only cinemas with a seat in the next 24 hours have
+     a price, so a cinema with none gets no line rather than a "from £0". */
+  const pinNotes = useMemo(() => {
+    const notes: Record<number, string> = {};
+    const kindsById = new Map(picks.map((pick) => [pick.cinema.id, pick.kinds]));
+
+    for (const cinema of within?.cinemas ?? []) {
+      const kinds = kindsById.get(cinema.id);
+      const price =
+        cinema.fromPriceMinor === null
+          ? null
+          : money(cinema.fromPriceMinor, cinema.currency);
+
+      if (kinds) {
+        const label = kinds.map((kind) => ROUTE_LABELS[kind]).join(", ");
+        notes[cinema.id] = price === null ? label : `${label} · from ${price}`;
+      } else if (price !== null) {
+        notes[cinema.id] = `Seats from ${price} today`;
+      }
+    }
+    return notes;
+  }, [within, picks]);
+
+  /* The road route to the clicked cinema. Clicking is the request. */
+  const roadRoute = useRoadRoute(selected?.id ?? null, origin, selected?.attempt ?? 0);
+
+  /* Zero or one route for the map. While the road is on its way nothing is
+     drawn, so a straight line never flashes before the real one replaces it. */
+  const routes = useMemo<Route[]>(() => {
+    if (selected === null || origin === null) return [];
+    if (roadRoute.road === undefined && !roadRoute.failed) return [];
+
+    const cinema = data.find((row) => row.id === selected.id);
+    if (!cinema) return [];
+
+    return [
+      {
+        cinema: {
+          id: cinema.id,
+          name: cinema.name,
+          latitude: cinema.latitude,
+          longitude: cinema.longitude,
+          country: cinema.country,
+        },
+        kind: picks.find((pick) => pick.cinema.id === cinema.id)?.kinds[0] ?? null,
+        straightMetres: metresBetween(origin, {
+          lat: cinema.latitude,
+          lon: cinema.longitude,
+        }),
+        road: roadRoute.road,
+      },
+    ];
+  }, [selected, origin, roadRoute.road, roadRoute.failed, data, picks]);
+
+  /* The one sentence under the key. A failed route still draws a straight line,
+     and the sentence says so, so the figure is never mistaken for a road. */
+  const routeNote = useMemo(() => {
+    if (selected === null) return null;
+    if (origin === null) return "Use my location to see the road route to a cinema.";
+    if (roadRoute.loading) return "Finding the road route.";
+    if (routes.length === 0) return null;
+    const lead = routes[0].road
+      ? `${routes[0].cinema.name}: ${routeFigure(routes[0])}`
+      : `${routes[0].cinema.name}: ${routeFigure(routes[0])}. Road route unavailable, click the pin to retry.`;
+    return lead;
+  }, [selected, origin, roadRoute.loading, routes]);
 
   const cities = useMemo(() => cityRows ?? [], [cityRows]);
+  const totalCinemas = useMemo(
+    () => cities.reduce((sum, row) => sum + row.cinemaCount, 0),
+    [cities],
+  );
 
   /* The row behind the chosen city, which is what holds its centroid. Scoped
      by market as well as name because two cities can share a name across the
@@ -264,23 +403,29 @@ export function CinemasScreen() {
   return (
     <>
       <section className={styles.hero}>
-        {/* Every cinema, never the filtered list: this component's build
-            effect depends on the array it is handed, so a filtered array
-            would destroy and rebuild the map on every click. The selection
-            goes in as its own props and reaches the live map as setData and
-            a camera move. */}
+        {/* The planet comes from the 40 city rows and needs no cinemas. The
+            chosen country's cinemas arrive as a prop and reach the live map as
+            setData, never as a rebuild, so the map survives the array
+            changing. The selection goes in as its own props and arrives as
+            setData and a camera move. */}
         <div className={styles.globe}>
-          {data && data.length > 0 && (
+          {cities.length > 0 && (
             <CinemaMap
               cinemas={data}
+              cityRows={cities}
               market={market}
               city={city}
               origin={origin}
               radiusMetres={radius}
               inRadiusIds={inRadiusIds}
-              routes={drawnRoutes}
+              routes={routes}
+              picks={picks}
+              pinNotes={pinNotes}
               focus={focus}
               onPickCity={chooseCity}
+              onPickCinema={(id) =>
+                setSelected((last) => ({ id, attempt: (last?.attempt ?? 0) + 1 }))
+              }
             />
           )}
         </div>
@@ -301,7 +446,7 @@ export function CinemasScreen() {
             <p className={styles.subtitle}>
               {sentence
                 ? "Pick a city on the globe or browse the list below."
-                                : `Two countries, ${data?.length ?? 0} cinemas. Pick one to open it up.`}
+                                : `Two countries, ${totalCinemas} cinemas. Pick one to open it up.`}
             </p>
 
             {/* aria-pressed rather than a radio group: these are buttons that
@@ -330,11 +475,34 @@ export function CinemasScreen() {
                 planet view is a reasonable thing to do and that row could not
                 answer it. */}
             <CinemaSearch
-              cinemas={data ?? []}
+              cinemas={data}
               cities={cities}
               selectedCity={city}
+              country={market}
               onPickCity={chooseCityRow}
+              onPickFilm={chooseFilm}
             />
+
+            {/* The film is a filter, so it is shown as one with a way to take it
+                off. The description is display only. */}
+            {film && (
+              <div className={styles.filmNote}>
+                <span className={styles.filmNoteTitle}>Showing {film.title}</span>
+                {film.overview && (
+                  <p className={styles.filmNoteText}>{film.overview}</p>
+                )}
+                <button
+                  type="button"
+                  className={styles.locateButton}
+                  onClick={() => {
+                    setFilm(null);
+                    setSelected(null);
+                  }}
+                >
+                  Clear film
+                </button>
+              </div>
+            )}
 
             <div className={styles.locate}>
                             <button
@@ -396,14 +564,16 @@ export function CinemasScreen() {
                   changes no state and therefore moves no camera. One button
                   that clears everything is the only honest "back" when the
                   camera is driven from state. */}
-              {(market !== null || city !== null || origin !== null) && (
+              {(market !== null || city !== null || origin !== null || film !== null) && (
                 <button
                   type="button"
                   className={styles.locateButton}
                   onClick={() => {
                     setMarket(null);
                     setCity(null);
+                    setFilm(null);
                     setOrigin(null);
+                    setSelected(null);
                     setFocus("selection");
                   }}
                 >
@@ -449,19 +619,20 @@ export function CinemasScreen() {
             </div>
 
             
-            <RouteLegend
-              routes={drawnRoutes}
-              loading={roadsLoading}
-              failed={roadsFailed}
-              onLoadRoads={loadRoads}
-            />
+            <RouteLegend picks={picks} note={routeNote} />
+
+            {picks.length === 0 && routeNote && (
+              <p className={styles.locateNote} role="status">
+                {routeNote}
+              </p>
+            )}
 
             {/* An equivalent, not a disclaimer. A canvas cannot be read out,
                 and what makes this page accessible is that the same cinemas
                 are listed below as links. */}
             <p className={styles.note}>
-              The globe shows every cinema {sentence ? `in ${sentence}` : "in both countries"}.
-                                         Pick a city to list its cinemas below as links.
+              The globe shows a pin for every city {sentence ? `in ${sentence}` : "in both countries"}, and
+              the cinemas appear as you zoom in. Pick a city to list its cinemas below as links.
             </p>
           </div>
         </div>
@@ -534,17 +705,23 @@ export function CinemasScreen() {
           <ErrorState error={error} title="Could not load cinemas." onRetry={reload} />
         )}
 
-        {data && visible.length === 0 && (
-          <EmptyState title={`No cinemas in ${city ?? sentence ?? "the dataset"} yet.`} />
+        {fetching && !loading && !error && visible.length === 0 && (
+          <EmptyState
+            title={
+              film
+                ? `No cinemas in ${city ?? sentence ?? "either country"} are showing ${film.title}.`
+                : `No cinemas in ${city ?? sentence ?? "the dataset"} yet.`
+            }
+          />
         )}
 
                 {/* Nothing chosen: forty cities rather than 980 cinemas. The cinemas
             appear once somebody picks a city. */}
-        {city === null && (
+        {city === null && film === null && (
           <CityIndex cities={cities} market={market} onPick={chooseCityRow} />
         )}
 
-        {city !== null &&
+        {(city !== null || film !== null) &&
           sections.map((section) => (
             <Fragment key={section.id}>
               {/* The country heading exists only when the page is showing more
@@ -664,7 +841,7 @@ function CinemaCard({
           </span>
         )}
         {metres !== undefined && (
-          <span className={`${styles.badge} tnum`}>{distance(metres)}</span>
+          <span className={`${styles.badge} tnum`}>{distance(metres, cinema.country)}</span>
         )}
       </span>
 

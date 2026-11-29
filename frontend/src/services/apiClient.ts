@@ -12,6 +12,8 @@
      ResetPasswordRequest,
      SeatMap,
      Showtime,
+    ShowtimeDay,
+    FilmSuggestion,
      SignupRequest,
      User,
      Cinema,
@@ -174,7 +176,27 @@
    }
    
    export const api = {
-    listCinemas: () => request<Cinema[]>("/cinemas"),
+    /* country is optional because the opening globe needs no cinemas at all, and
+       the server already filters on it. A country is loaded when it is chosen,
+       which is what keeps 160KB off the first page load. */
+    listCinemas: (country?: string, filmId?: number) => {
+      const params = new URLSearchParams();
+      if (country !== undefined) params.set("country", country);
+      if (filmId !== undefined) params.set("filmId", String(filmId));
+      const query = params.toString();
+      return request<Cinema[]>(query === "" ? "/cinemas" : `/cinemas?${query}`);
+    },
+
+    /* Films whose title contains the text, for the search box. country narrows
+       to films released there and is omitted on the planet view, where none is
+       chosen. The server returns an empty list for text under two characters. */
+    suggestFilms: (text: string, country?: string) =>
+      request<FilmSuggestion[]>(
+        `/films/suggest?${new URLSearchParams({
+          q: text,
+          ...(country === undefined ? {} : { country }),
+        })}`,
+      ),
 
     /* URLSearchParams rather than template interpolation, so a coordinate
        never needs escaping by hand. limit is omitted when absent rather than
@@ -223,8 +245,18 @@
     /* cinemaId is required, as it is on the server. A call with no cinema is
        not a listing anyone can read, so it is a type error here rather than a
        400 at runtime. */
-       listShowtimes: (cinemaId: number) =>
-        request<Showtime[]>(`/showtimes?cinemaId=${cinemaId}`),
+    /* date is optional, as on the server. Without it: the soonest few. With it,
+       "YYYY-MM-DD": that calendar day at the cinema, by the cinema's own clock. */
+    listShowtimes: (cinemaId: number, date?: string) =>
+      request<Showtime[]>(
+        date === undefined
+          ? `/showtimes?cinemaId=${cinemaId}`
+          : `/showtimes?${new URLSearchParams({ cinemaId: String(cinemaId), date })}`,
+      ),
+
+    /* Which days at this cinema have anything on, for the date strip. */
+    showtimeDays: (cinemaId: number) =>
+      request<ShowtimeDay[]>(`/showtimes/days?cinemaId=${cinemaId}`),
   
       /* One screening. The list is scoped to a cinema, and a page reached by URL
          with only a showtime id has no cinema to scope a list with, which is what
@@ -303,7 +335,6 @@
         not worth a client-side guess now. */
      me: () => request<User>("/me"),
    
-     myBookings: () => request<Booking[]>("/me/bookings"),
           myUpcomingBookings: () => request<Booking[]>("/me/bookings/upcoming"),
      myPastBookings: () => request<Booking[]>("/me/bookings/past"),
    };

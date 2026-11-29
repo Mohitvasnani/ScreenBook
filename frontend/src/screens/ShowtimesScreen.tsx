@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Poster } from "@/components/Poster";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,7 +10,7 @@ import styles from "@/css/ShowtimesScreen.module.css";
 import { useApi } from "@/hooks/useApi";
 import { api } from "@/services/apiClient";
 import type { Showtime } from "@/types/api";
-import { clockTimeAt, dayAt, money, runtime } from "@/utils/format";
+import { clockTimeAt, dateAt, dayWords, money, runtime } from "@/utils/format";
 
 export function ShowtimesScreen() {
   /* From the route, the same way SeatSelectionScreen reads its showtime id. */
@@ -21,7 +22,29 @@ export function ShowtimesScreen() {
      in parallel. The cinema is also what the page needs first: without its
      timezone, every time on this screen would be in the viewer's zone. */
   const cinema = useApi(() => api.getCinema(cinemaId), `cinema-${cinemaId}`);
-  const showtimes = useApi(() => api.listShowtimes(cinemaId), `showtimes-${cinemaId}`);
+
+  /* Which days have anything on, from the server, on the cinema's own calendar.
+     The strip is built from this rather than from ten days counted in the
+     browser, so it can never offer a day the cinema has nothing for, and it
+     reaches exactly as far ahead as the data does. */
+  const days = useApi(() => api.showtimeDays(cinemaId), `days-${cinemaId}`);
+  const [picked, setPicked] = useState<string | null>(null);
+  const dayList = days.data ?? [];
+
+  /* The viewer's pick if that day still has screenings, otherwise the first day
+     that does. Derived rather than stored, so a pick for a day that has since
+     emptied cannot leave the page on a heading with nothing under it. */
+  const date =
+    picked !== null && dayList.some((day) => day.date === picked)
+      ? picked
+      : (dayList[0]?.date ?? null);
+
+  /* One day's screenings. useApi has no "do not fetch yet", so with no day the
+     fetch resolves an empty list, the same trick the cinemas screen uses. */
+  const showtimes = useApi<Showtime[]>(
+    () => (date === null ? Promise.resolve([]) : api.listShowtimes(cinemaId, date)),
+    date === null ? `showtimes-${cinemaId}:none` : `showtimes-${cinemaId}:${date}`,
+  );
 
   /* The API returns a flat list; the screen shows them grouped under each film. */
   const byFilm = new Map<string, Showtime[]>();
@@ -32,15 +55,19 @@ export function ShowtimesScreen() {
   const zone = cinema.data?.timezone;
 
   /* "Today" is a question about where the cinema is, not where the viewer is.
-     At 23:30 in Liverpool it is already tomorrow in Jaipur, and a heading that
+     At 23:30 in Liverpool it is already tomorrow in Jaipur, and a chip that
      says otherwise contradicts the times underneath it. */
-  const today =
-    zone && showtimes.data?.length
-      ? dayAt(showtimes.data[0].startsAt, zone)
-      : null;
+  const today = zone ? dateAt(new Date().toISOString(), zone) : null;
 
-  const error = cinema.error ?? showtimes.error;
-  const loading = cinema.loading || showtimes.loading;
+  const heading =
+    date === null
+      ? null
+      : dayWords(date, { weekday: "long", day: "numeric", month: "long" });
+
+  const error = cinema.error ?? days.error ?? showtimes.error;
+  const loading =
+    cinema.loading || days.loading || (date !== null && showtimes.loading);
+  const nothingOn = !loading && !error && (showtimes.data?.length ?? 0) === 0;
 
   return (
     <div className={styles.page}>
@@ -51,9 +78,44 @@ export function ShowtimesScreen() {
       <h1 className={styles.title}>{cinema.data?.name ?? "What's on"}</h1>
       <p className={styles.subtitle}>
         {cinema.data
-          ? [cinema.data.city, today].filter(Boolean).join(" · ")
+          ? [cinema.data.city, heading].filter(Boolean).join(" · ")
           : "Loading"}
       </p>
+
+      {/* The cinema is real, an OpenStreetMap building. Its schedule is not:
+          the seeder invents it. Said here, beside the times, because this is
+          the page where someone would take them for the real thing. */}
+      <p className={styles.demoNote}>
+        Demo data. These times, seats and prices are generated for this
+        project. They are not this cinema&apos;s real schedule.
+      </p>
+
+      {dayList.length > 0 && (
+        <div className={styles.days} role="group" aria-label="Day">
+          {dayList.map((day) => {
+            const on = day.date === date;
+            const label =
+              day.date === today
+                ? "Today"
+                : dayWords(day.date, { weekday: "short" });
+
+            return (
+              <button
+                key={day.date}
+                type="button"
+                className={on ? `${styles.day} ${styles.dayOn}` : styles.day}
+                aria-pressed={on}
+                onClick={() => setPicked(day.date)}
+              >
+                <span className={styles.dayName}>{label}</span>
+                <span className={styles.dayDate}>
+                  {dayWords(day.date, { day: "numeric", month: "short" })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {loading && (
         <div className={styles.skeletons} aria-busy aria-label="Loading showtimes">
@@ -68,6 +130,7 @@ export function ShowtimesScreen() {
           title="Could not load showtimes."
           onRetry={() => {
             cinema.reload();
+            days.reload();
             showtimes.reload();
           }}
         />
@@ -76,10 +139,10 @@ export function ShowtimesScreen() {
       {/* A real cinema with nothing scheduled, which is a different answer from
           a cinema that does not exist: that one arrives as a 404 and renders
           above as an error. */}
-      {showtimes.data?.length === 0 && (
+      {nothingOn && (
         <EmptyState
-          title="Nothing on here today."
-          detail="Try another cinema, or check back tomorrow."
+          title="Nothing on here."
+          detail="Try another cinema, or check back later."
         >
           <Link href="/">All cinemas</Link>
         </EmptyState>
