@@ -10,8 +10,8 @@ The domain is the vehicle. The engineering is the point.
 **[Live demo](https://screenbook.vercel.app)** · **[API](https://cinebook-67pa.onrender.com/api/showtimes)** · **[Swagger UI](https://cinebook-67pa.onrender.com/swagger-ui.html)**
 
 > The API runs on a free tier that sleeps after 15 minutes of inactivity. The
-> first request wakes it and takes a few seconds. Everything after that is
-> normal.
+> first request wakes it, and a cold start can take 2 to 3 minutes (JVM boot,
+> then database migrations). Everything after that is normal.
 
 ---
 

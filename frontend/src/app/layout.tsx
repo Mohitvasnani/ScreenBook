@@ -4,6 +4,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { ModeBanner } from "@/components/ModeBanner";
 import { MockProvider } from "@/components/MockProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { WakeNotice } from "@/components/WakeNotice";
 import "@/css/globals.css";
 import { SiteFooter } from "@/components/SiteFooter";
 
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {/* Above the sticky header, so it scrolls away instead of permanently taking space
                on a 375px screen. */}
             <ModeBanner />
+            <WakeNotice />
             <SiteHeader />
             <main>{children}</main>
             <SiteFooter />

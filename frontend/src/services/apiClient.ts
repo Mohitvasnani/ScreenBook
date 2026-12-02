@@ -147,6 +147,12 @@
    }
    
    export const api = {
+    // Cheapest public GET: under two characters the server returns an empty list without touching
+    // the database. Used only by WakeNotice to tell a sleeping free-tier API from a live one. The
+    // timeout is per attempt, so a request the proxy leaves hanging does not hang the notice too.
+    wake: () =>
+      send<unknown>("/films/suggest?q=", { signal: AbortSignal.timeout(20_000) }),
+
     // country is optional and the server filters on it, so a client can load one country's
     // cinemas instead of all of them.
     listCinemas: (country?: string, filmId?: number) => {
