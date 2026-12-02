@@ -20,6 +20,9 @@
      /* Excludes the phone browser's collapsing address bar, which 100vh does not. */
      min-height: 100dvh;
      background: var(--color-bg);
+     /* A guard: nothing on a page should make it scroll sideways. clip, not hidden, so sticky
+        elements keep working. */
+     overflow-x: clip;
      color: var(--color-ink);
      font-family: var(--font-body);
      font-size: 15px;

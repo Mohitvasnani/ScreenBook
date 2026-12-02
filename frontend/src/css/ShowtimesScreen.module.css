@@ -48,7 +48,13 @@
 .days {
   display: flex;
   gap: 6px;
+  min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.days::-webkit-scrollbar {
+  display: none;
 }
 
 .month {
@@ -283,5 +289,31 @@
 @media (min-width: 640px) {
   .title {
     font-size: 40px;
+  }
+}
+
+/* On a phone the strip runs edge to edge and scrolls with the page. Stuck under the site header it
+   would cover about a quarter of the screen. */
+@media (max-width: 639px) {
+  .dayBar {
+    position: static;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .days {
+    scroll-snap-type: x proximity;
+    /* Lets the last day scroll clear of the screen edge. */
+    padding-right: 16px;
+  }
+
+  .day {
+    scroll-snap-align: start;
+  }
+
+  .filmTitle {
+    font-size: 22px;
   }
 }
