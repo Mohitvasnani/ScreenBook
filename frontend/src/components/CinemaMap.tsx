@@ -1,11 +1,8 @@
 "use client";
 
-/* No default export in maplibre-gl 6, so everything is named. The Map class is
-   exported under two names and MapLibreMap is the one to take: importing it as
-   Map would shadow the built-in Map, which this codebase uses for grouping
-   rows and seats. */
+// maplibre-gl 6 has no default export. Import MapLibreMap, not Map, which would shadow the built-
+// in Map used elsewhere.
 import { GeoJSONSource, LngLatBounds, MapLibreMap, Popup, setWorkerUrl } from "maplibre-gl";
-
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -23,67 +20,49 @@ import {
   type Market,
 } from "@/utils/markets";
 
-
 import {ROUTE_COLOURS, routeFigure, type Route, type RoutePick} from "@/utils/routes";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 
-
-/* MapLibre derives its worker URL from import.meta.url and returns an empty
-   string unless that is an http(s) URL. No bundler gives it one: webpack
-   substitutes a file:// path, Turbopack a bare module path. An empty URL
-   resolves to the current page, so the browser tries to load the HTML
-   document as a module worker, fails the MIME check, and the map ends up
-   with no worker and no tiles. Naming the URL is the supported way out.
-   scripts/sync-maplibre-worker.mjs keeps the served copy in step with the
-   installed version. */
+// MapLibre needs an http(s) worker URL, and bundlers hand it file:// or a bare path, so the map
+// loads with no tiles. Naming the URL fixes it; scripts/sync-maplibre-worker.mjs keeps the served
+// copy current.
 setWorkerUrl("/maplibre-gl-worker.js");
 
-/* Public by necessity. The browser is what talks to MapTiler, so this is
-   compiled into the page and anyone can read it out of the source. The
-   protection is the domain restriction on the key in MapTiler's dashboard,
-   not secrecy. */
+// Public by necessity, since the browser talks to MapTiler. The protection is the domain
+// restriction in MapTiler's dashboard.
 const MAPTILER_KEY = process.env.NEXT_PUBLIC_MAPTILER_KEY;
 
 const styleUrl = (key: string) =>
   `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${key}`;
 
-/* MapTiler's Countries tileset, on the same key as the tiles, so the country
-   highlight adds no third party. Its TileJSON carries its own attribution
-   string and MapLibre folds that into the attribution control. */
+// MapTiler's Countries tileset on the same key, so no extra third party. Its attribution is added
+// automatically.
 const countriesUrl = (key: string) =>
   `https://api.maptiler.com/tiles/countries/tiles.json?key=${key}`;
 
-/* The zoom at which city pins hand over to individual cinemas. */
+// Zoom where city pins hand over to individual cinemas.
 const PIN_HANDOVER = 8;
 
-/* Below this, MapTiler's own labels do not exist. See the sweep in style.load. */
+// Below this zoom MapTiler's own labels are hidden. See style.load.
 const BASEMAP_LABELS_FROM = 6;
 
-/* One pulse of the city glow, in milliseconds. */
+// One pulse of the city glow, in milliseconds.
 const PULSE_MS = 2600;
 
-/* MapLibre paints into a canvas and cannot resolve CSS variables, so the theme
-   is read out of the stylesheet once instead of hardcoded. It parses the
-   common colour syntaxes but not every modern function, so anything it would
-   choke on is swapped for a literal rather than failing at paint time. */
+// MapLibre cannot read CSS variables, so the theme is read from the stylesheet once. Colours it
+// cannot parse fall back to a literal.
 const colour = (value: string, fallback: string) =>
   /^(#|rgb|hsl)/.test(value.trim()) ? value.trim() : fallback;
 
-/* A null market means no country has been chosen, which is the opening state
-   and shows everything. One predicate so that rule is stated once. */
+// No country chosen means show everything.
 const inMarket = (cinema: Cinema, market: Market | null) =>
   market === null || cinema.country === market;
 
-/* The board draws each city label as a dark chip with a one pixel border.
-   MapLibre has no "background" property for a label, but it can fit an icon
-   to the text, and an icon can be a nine patch: name the slice of it that is
-   allowed to stretch and the corners keep their radius at any width.
-
-   Returns null rather than throwing if the canvas is unavailable. A missing
-   icon makes MapLibre skip the icon and draw the text anyway, so the worst
-   case is a plain label. */
+// City labels are a dark chip with a border: a nine-patch icon fitted to the text, so corners
+// keep their radius at any width. Returns null with no canvas, and MapLibre then draws plain
+// text.
 function chipImage(fill: string, stroke: string): ImageData | null {
   const size = 48; /* 24 CSS pixels at pixelRatio 2 */
   const canvas = document.createElement("canvas");
@@ -104,15 +83,8 @@ function chipImage(fill: string, stroke: string): ImageData | null {
   return ctx.getImageData(0, 0, size, size);
 }
 
-/* The market is filtered out here, in the data, rather than with a layer
-   filter, so the sources only ever describe what is being looked at.
-
-   inRadius is a property rather than a filter for the opposite reason. A
-   filter would remove the outside cinemas, and the plan asks for them dimmed:
-   a cinema you cannot reach in ten minutes is still worth knowing is there.
-   A null set means no radius is active, and then every cinema is "inside",
-   which is what makes the paint expression below need no second case for the
-   no-radius state. */
+// Country filtering happens here, in the data. inRadius is a property, not a filter, because
+// outside cinemas are dimmed rather than removed. No radius means every cinema counts as inside.
 function featuresFor(
   cinemas: Cinema[],
   market: Market | null,
@@ -135,29 +107,18 @@ function featuresFor(
           city: cinema.city,
           screenCount: cinema.screenCount,
           inRadius: inRadius === null || inRadius.has(cinema.id),
-          /* The pick and the from-price, for the popup. Only cinemas inside a
-             radius have one. */
+          // Pick and from-price for the popup. Only cinemas inside a radius have one.
           note: notes[cinema.id],
         },
       })),
   };
 }
 
-/* The sphere radius PostGIS uses, so a circle drawn here and ST_DWithin's
-   boundary are the same boundary. CinemaQuery passes use_spheroid false for
-   the same reason: a ring drawn on one model and a membership test run on
-   another disagree by about 0.3 percent, which is five metres at 1.5km, and
-   the cinema sitting on the line is exactly the one a viewer will question. */
+// The sphere radius PostGIS uses, so the drawn circle and ST_DWithin's boundary agree.
 const EARTH_RADIUS_M = 6_371_008.8;
 
-/* The ring as plain coordinates, because two things need it and they must not
-   compute it twice: the polygon that gets drawn, and the bounds the camera
-   frames. Same discipline as the rest of this file, where the camera frames
-   the same rows the list is built from.
-
-   96 segments. A circle on a globe projection is not a circle on screen, so
-   this cannot be a styled div or a screen-space radius: each point is a real
-   destination at a real bearing, and the projection bends them as it should. */
+// The ring as plain coordinates, shared by the drawn polygon and the camera bounds. 96 points,
+// each a real destination at a real bearing, so the globe projection bends them correctly.
 function ringOf(
   origin: { lat: number; lon: number },
   metres: number,
@@ -187,9 +148,8 @@ function ringOf(
   return ring;
 }
 
-/* An empty collection when there is no origin, rather than a hidden layer. A
-   layer with no features draws nothing, which is one fewer piece of state than
-   toggling visibility and cannot get out of step with the data. */
+// An empty collection when there is no origin, instead of toggling layer visibility, so it cannot
+// drift from the data.
 function circleFor(
   origin: { lat: number; lon: number } | null,
   metres: number,
@@ -230,9 +190,7 @@ function originFor(
   };
 }
 
-/* Where a route's label sits. A straight line has no vertex in the middle,
-   so it takes the midpoint. A road path takes its middle vertex, which is
-   on the road. */
+// Label position for a route: the midpoint of a straight line, or the middle vertex of a road.
 function middleOf(path: [number, number][]): [number, number] {
   if (path.length === 2) {
     return [(path[0][0] + path[1][0]) / 2, (path[0][1] + path[1][1]) / 2];
@@ -240,9 +198,8 @@ function middleOf(path: [number, number][]): [number, number] {
   return path[Math.floor(path.length / 2)];
 }
 
-/* One line and one label point per route. The label is its own point rather
-   than text along the line, because a GeoJSON line is cut at tile edges and
-   MapLibre then repeats the text on every piece. */
+// One line and one label point per route. The label is its own point because MapLibre repeats
+// line text on every tile piece.
 function routesFor(
   origin: { lat: number; lon: number } | null,
   routes: Route[],
@@ -254,8 +211,8 @@ function routesFor(
     const start: [number, number] = [origin.lon, origin.lat];
     const end: [number, number] = [route.cinema.longitude, route.cinema.latitude];
 
-    /* The provider snaps both ends to the nearest road, so the real points
-       go on the ends to keep the line joined to the pins. */
+    // The provider snaps both ends to roads, so the real points go on the ends to keep the line
+    // joined to the pins.
     const path = route.road ? [start, ...route.road.coordinates, end] : [start, end];
 
     features.push(
@@ -275,9 +232,7 @@ function routesFor(
   return { type: "FeatureCollection", features };
 }
 
-/* One point per picked cinema, carrying the kind that colours it and the label
-   drawn beside it. A cinema that wins two categories is one point, coloured by
-   its first kind, which is also how the legend keys it. */
+// One point per picked cinema, coloured by its first kind, which is how the legend keys it.
 function picksFor(
   picks: RoutePick[],
   notes: Record<number, string>,
@@ -300,16 +255,8 @@ function picksFor(
   };
 }
 
-/* One point per city, from the server's rollup of 40 rows.
-
-   This replaces MapLibre's clustering, which grouped by pixel distance: a
-   grouping that changes when the camera moves and means nothing on its own.
-   A city is a grouping that exists in the world, it is what the list below is
-   grouped by, and it is the thing a viewer wants to click.
-
-   The position is the server's mean of that city's cinemas. The browser used
-   to compute it from every cinema, which is why it needed every cinema before
-   it could draw the planet. */
+// One point per city, from the server's 40-row rollup. Replaces clustering, which depends on
+// camera position. The position is the server's mean of that city's cinemas.
 function citiesFor(rows: CinemaCity[], market: Market | null): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
@@ -326,7 +273,7 @@ function citiesFor(rows: CinemaCity[], market: Market | null): FeatureCollection
   };
 }
 
-/* The rows the camera should be able to see. */
+// The rows the camera should be able to see.
 function boundsOf(
   cinemas: Cinema[],
   cityRows: CinemaCity[],
@@ -340,10 +287,7 @@ function boundsOf(
     bounds.extend([cinema.longitude, cinema.latitude]);
   }
 
-  /* A country's cinemas load when it is chosen, so for a moment the camera has
-     a selection and no cinemas to frame. The city rollup is already here and
-     frames the same places a little more loosely, which beats flying out to
-     the planet and back in. */
+  // While a country's cinemas load, frame the city rollup instead of flying out and back in.
   if (bounds.isEmpty()) {
     for (const row of cityRows) {
       if (market !== null && row.country !== market) continue;
@@ -354,15 +298,8 @@ function boundsOf(
   return bounds;
 }
 
-/* What the camera is being asked to look at. A record rather than six
-   positional parameters, for the reason ScreeningFacts exists: four of these
-   describe the selection and two of them are nullable, and a caller that
-   transposed market and city would compile perfectly well.
-
-   focus is the only field that is not data. It says which of the two things
-   the viewer touched most recently, because props alone cannot say whether a
-   city was chosen before or after a radius, and the camera has to frame the
-   last question rather than a fixed winner. */
+// What the camera should look at. A record, not positional parameters, so market and city cannot
+// be swapped silently. focus says which one the viewer touched last.
 type View = {
   market: Market | null;
   city: string | null;
@@ -371,21 +308,9 @@ type View = {
   focus: "selection" | "radius";
 };
 
-/* The whole camera model, in one function, called from two places: once when
-   the map first loads and once whenever the view changes.
-
-   Frame what was asked about. A country frames that country's cinemas, a city
-   frames that city's, a radius frames its own ring. All three come out of the
-   same numbers the panel below is built from, so the globe and the list cannot
-   disagree about where anything is, and none of them has a zoom number in it
-   that someone tuned by eye.
-
-   The radius needs no maxZoom, unlike a city. A city with one cinema has
-   bounds of zero size and fits at infinite zoom; a circle always has extent,
-   so fitBounds already has something to fit.
-
-   Nothing selected is the only fixed camera: a planet, turned on its axis,
-   framing nothing in particular because nothing has been asked yet. */
+// The whole camera model. A country frames its cinemas, a city its cinemas, a radius its ring,
+// all from the same rows as the list. No maxZoom for a radius, since a ring always has extent.
+// With nothing selected the camera shows the planet.
 function frameCamera(
   map: MapLibreMap,
   cinemas: Cinema[],
@@ -417,8 +342,7 @@ function frameCamera(
   if (bounds && !bounds.isEmpty()) {
     map.fitBounds(bounds, {
       padding: framePadding(map.getContainer().clientWidth),
-      /* A city with one cinema has bounds of zero size, which fits at
-         infinite zoom. A country never wants to be closer than this. */
+      // A one-cinema city has zero-size bounds and would zoom in forever, so cap the zoom.
       maxZoom: view.city !== null ? 12 : 7,
       bearing: GROUND_BEARING,
       pitch: view.city !== null ? CITY_PITCH : COUNTRY_PITCH,
@@ -435,9 +359,7 @@ function frameCamera(
   }
 }
 
-/* Opens the popup on the far side of the pin from the origin, so it does not
-   cover the route. anchor is the popup edge that touches the pin. With no
-   origin there is no route, and MapLibre chooses for itself. */
+// Opens the popup on the far side of the pin from the origin so it does not cover the route.
 function anchorAwayFrom(
   map: MapLibreMap,
   origin: { lat: number; lon: number } | null,
@@ -450,7 +372,7 @@ function anchorAwayFrom(
   const dx = from.x - to.x;
   const dy = from.y - to.y;
 
-  /* Screen y grows downwards, so a negative dy means the origin is above. */
+  // Screen y grows downwards, so a negative dy means the origin is above.
   if (Math.abs(dy) > Math.abs(dx)) return dy < 0 ? "top" : "bottom";
   return dx < 0 ? "left" : "right";
 }
@@ -470,29 +392,25 @@ export function CinemaMap({
   onPickCity,
   onPickCinema,
 }: {
-  /* The cinemas loaded so far, which is the chosen country's and nothing
-     before one is chosen. The map must survive this array changing, so the
-     build effect below does not depend on it. */
+  // Cinemas loaded so far. The build effect must not depend on this, since the map survives it
+  // changing.
   cinemas: Cinema[];
-  /* The 40-row rollup. It draws the planet, so the planet needs no cinemas. */
+  // The 40-row city rollup that draws the planet.
   cityRows: CinemaCity[];
   market: Market | null;
   city: string | null;
   origin: { lat: number; lon: number } | null;
   radiusMetres: number;
-  /* The server decided this, not the map. It ran ST_DWithin against a GiST
-     index; recomputing the same membership in the browser would be a second
-     opinion that can disagree with the list on the boundary. Memoise it in
-     the parent, or the update effect below runs on every render. */
+  // Computed by the server with ST_DWithin. Recomputing it here could disagree on the boundary.
+  // Memoise it in the parent.
   inRadiusIds: number[];
   focus: "selection" | "radius";
-  /* The route to the cinema the viewer clicked: none, or one. */
+  // The route to the clicked cinema: none or one.
   routes: Route[];
-  /* The cinemas that won a category in the radius result, drawn in their own
-     colour. Memoise it in the parent. */
+  // Cinemas that won a category, drawn in their own colour. Memoise in the parent.
   picks: RoutePick[];
-  /* Cinema id to the line the popup and the pick labels show, such as
-     "Cheapest · from £6.50". Memoise it in the parent too. */
+  // Cinema id to the line shown in popups and pick labels, such as Cheapest · from £6.50. Memoise
+  // in the parent.
   pinNotes: Record<number, string>;
   onPickCity: (city: string) => void;
   onPickCinema: (cinemaId: number) => void;
@@ -510,14 +428,8 @@ export function CinemaMap({
   const picksRef = useRef(picks);
   const notesRef = useRef(pinNotes);
 
-  /* Declared first so it runs first: effects fire in declaration order, so
-     these are current before the map is built.
-
-     Held in a ref as well as props because the effect that builds the map must
-     not list them as dependencies. A dependency there means a new canvas, new
-     tiles and a new everything on every click, to move a camera. The callback
-     needs the same treatment for the opposite reason: handlers registered
-     once would otherwise close over the first render's copy of it. */
+  // Held in refs as well as props because the build effect must not depend on them, or every
+  // click would rebuild the map. Declared first so they are current before the map is built.
   useEffect(() => {
     viewRef.current = { market, city, origin, radiusMetres, focus };
     pickRef.current = onPickCity;
@@ -539,14 +451,11 @@ export function CinemaMap({
     );
     const surface = colour(css.getPropertyValue("--color-surface"), "#ffffff");
     const ink = colour(css.getPropertyValue("--color-ink"), "#f2eee6");
-    /* Space being the page background is what stops the canvas reading as a
-       box. The horizon is the only light in the picture. */
+    // The space around the globe is the page background, so the canvas does not read as a box.
     const space = colour(css.getPropertyValue("--color-bg"), "#0d0e12");
     const horizon = colour(css.getPropertyValue("--color-n400"), "#2c2f3a");
-    /* The country lift is grey, not accent. Two oranges on one screen means
-       the country competes with its own cinemas, and the data wins that
-       argument every time: the pins are what you are looking for, the country
-       is only where they are. The accent survives on the outline alone. */
+    // Grey country fill, not accent, so the country does not compete with the cinema pins. The
+    // accent stays on the outline.
     const lift = colour(css.getPropertyValue("--color-n500"), "#7e8391");
 
     const countries = countriesUrl(MAPTILER_KEY);
@@ -556,9 +465,8 @@ export function CinemaMap({
       style: styleUrl(MAPTILER_KEY),
       ...PLANET,
       attributionControl: { compact: true },
-      /* The map fills a hero the page scrolls past, so the wheel belongs to
-         the page: zoom needs ctrl, and touch needs two fingers. Dragging still
-         spins the planet, which is the one gesture this hero wants. */
+      // The page scrolls past this map, so zoom needs ctrl, or two fingers on touch. Dragging
+      // still spins the planet.
       cooperativeGestures: true,
       doubleClickZoom: false,
     });
@@ -578,18 +486,8 @@ export function CinemaMap({
         "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 1, 0.9, 6, 0],
       });
 
-      /* Every label in MapTiler's style, pushed out of the planet view.
-
-         The country mask covers the land under them but a label is drawn on
-         top of the fill, so ARCTIC OCEAN and ASIA came through at a tenth
-         strength and smudged the sphere. Raising the mask to full opacity
-         would have hidden the continents with them and flattened the globe
-         into a disc.
-
-         Done by type rather than by name: this is MapTiler's style, their
-         layer ids are theirs to rename, and "every symbol layer" is a claim
-         that stays true across their releases. It runs in style.load, so the
-         only layers in the style are theirs. */
+      // Hide every symbol layer in MapTiler's style at planet view. Their labels show through the
+      // country mask and smudge the sphere. Done by type, not id, since their ids can change.
       for (const layer of map.getStyle().layers) {
         if (layer.type !== "symbol") continue;
         map.setLayerZoomRange(
@@ -601,12 +499,9 @@ export function CinemaMap({
 
       map.addSource("countries", { type: "vector", url: countries });
 
-      /* The highlight is not drawn, it is revealed. Everything that is not one
-         of the two markets is covered by a wash of the page background, and
-         the wash fades out on the way down.
-
-         level 0 is the country itself. Without that filter this paints every
-         state and district on top of its own country. */
+      // The highlight is revealed, not drawn: everything outside the two markets is covered by a
+      // wash of the page background that fades out on the way in. The level 0 filter stops it
+      // painting states on top of the country.
       map.addLayer({
         id: "country-mask",
         type: "fill",
@@ -641,10 +536,8 @@ export function CinemaMap({
         },
       });
 
-      /* The outline is what makes Britain legible, and now it is the only
-         accent on the country: at planet scale the island is a few pixels
-         across and a grey fill of it is nothing, so the stroke is what says
-         there is a country there. */
+      // The outline is the only accent on the country, because at planet scale a fill is only a
+      // few pixels.
       map.addLayer({
         id: "country-outline",
         type: "line",
@@ -663,15 +556,8 @@ export function CinemaMap({
         },
       });
 
-      /* A wash of the page background that arrives as the basemap brightens.
-
-         dataviz-dark is nearly black at planet scale and pale grey at street
-         scale, which is correct for a map and wrong for a hero. This is the
-         inverse of the country mask: that one fades out on the way down, this
-         one fades in, so the hero stays in the site's palette at every
-         altitude. A background layer covers the viewport rather than any
-         geometry, and it sits above MapTiler's layers and below the pins that
-         load adds afterwards. */
+      // A page-background wash that fades in as the basemap brightens, so the hero keeps the
+      // site's palette at every altitude. It sits above MapTiler's layers and below the pins.
       map.addLayer({
         id: "basemap-dim",
         type: "background",
@@ -682,8 +568,7 @@ export function CinemaMap({
       });
     });
 
-    /* The pulse, cancelled on teardown. Declared out here so the cleanup
-       below can reach it whether or not load ever fired. */
+    // The pulse frame id, declared here so cleanup can cancel it whether or not load fired.
     let pulseFrame = 0;
 
     map.on("load", () => {
@@ -721,17 +606,15 @@ export function CinemaMap({
       if (chip && !map.hasImage("label-chip")) {
         map.addImage("label-chip", chip, {
           pixelRatio: 2,
-          /* Only the middle eight pixels of each axis stretch, so the corner
-             radius and the border are identical on Agra and on
-             Visakhapatnam. content is the box the text is fitted into. */
+          // Only the middle eight pixels stretch, so the corner radius and border stay the same
+          // at any label width.
           stretchX: [[20, 28]],
           stretchY: [[20, 28]],
           content: [4, 4, 44, 44],
         });
       }
 
-            /* Under the pins, deliberately. The circle is the question and the
-         cinemas are the answer, so it must not sit on top of them. */
+            // Under the pins: the circle is the question, the cinemas are the answer.
       map.addLayer({
         id: "radius-fill",
         type: "fill",
@@ -753,9 +636,8 @@ export function CinemaMap({
         },
       });
       
-        /* Above the ring, under the pins. The line is how you get there and the
-       pin is where. The source holds lines and label points together, so each
-       layer filters for its own kind. */
+        // Above the ring, below the pins. One source holds lines and label points, so each layer
+        // filters for its own kind.
     map.addLayer({
       id: "routes-line",
       type: "line",
@@ -796,9 +678,8 @@ export function CinemaMap({
       },
     });
 
-      /* The breathing ring under each city pin. Its radius and opacity are
-         driven from the animation loop below rather than from an expression,
-         because the style spec has no notion of time. */
+      // The breathing ring under each city pin, driven from the animation loop because styles
+      // have no notion of time.
       map.addLayer({
         id: "city-glow",
         type: "circle",
@@ -831,18 +712,15 @@ export function CinemaMap({
         maxzoom: PIN_HANDOVER,
         layout: {
           "text-field": ["get", "name"],
-          /* Must name fonts the style actually ships glyphs for. MapTiler
-             carries the Noto Sans family; a name it does not have fails
-             quietly and the labels simply never appear. */
+          // Must name fonts MapTiler ships glyphs for (Noto Sans), or labels silently never
+          // appear.
           "text-font": ["Noto Sans Bold", "Open Sans Bold", "Arial Unicode MS Bold"],
           "text-size": 12,
           "icon-image": "label-chip",
           "icon-text-fit": "both",
           "icon-text-fit-padding": [2, 7, 2, 7],
-          /* MapLibre tries these anchors in order and drops a label where
-             none fits rather than overlapping one. Labels that collide are
-             the whole difference between thirty cities looking designed and
-             looking broken. */
+          // MapLibre tries anchors in order and drops a label where none fits, rather than
+          // overlapping.
           "text-variable-anchor": ["left", "right", "top", "bottom"],
           "text-radial-offset": 1,
           "text-justify": "auto",
@@ -855,15 +733,9 @@ export function CinemaMap({
         },
       });
 
-      /* The same handover zoom from the other side, so there is exactly one
-         answer at every zoom level and no band where both or neither show. */
-            /* The same handover zoom from the other side, so there is exactly one
-         answer at every zoom level and no band where both or neither show.
-
-         Dimmed rather than filtered when a radius is active. With no radius
-         every feature carries inRadius true, so this one expression covers
-         both states and there is no "is a radius on" condition anywhere in
-         the style. */
+      // Same handover zoom from the other side, so exactly one of the two layers shows at every
+      // zoom. Dimmed, not filtered, when a radius is on: with no radius every feature has inRadius
+      // true, so one expression covers both states.
       map.addLayer({
         id: "cinema",
         type: "circle",
@@ -879,11 +751,9 @@ export function CinemaMap({
         },
       });
 
-      /* The picks, drawn over their own pin in a colour of their own. A second
-         source rather than a property on "cinemas", because that source is
-         rewritten by the camera effect and these change when a radius result
-         arrives. Same radius and stroke as the pin under it, so the click area
-         is the same and the popup still opens. */
+      // The picks, drawn over their own pin in their own colour. A second source because the
+      // camera effect rewrites the cinemas source. Same size as the pin so the click still opens
+      // the popup.
       map.addLayer({
         id: "cinema-pick",
         type: "circle",
@@ -907,10 +777,8 @@ export function CinemaMap({
         },
       });
 
-      /* A permanent label on the picks, and only the picks. Three labels never
-         clutter the map, and a label on every cinema in a 15 km radius would,
-         and there is no hover on a phone. Every other cinema gets the same
-         information in its popup. */
+      // Permanent labels on the picks only. Labels on every cinema would clutter the map, and
+      // phones have no hover.
       map.addLayer({
         id: "cinema-pick-label",
         type: "symbol",
@@ -930,10 +798,8 @@ export function CinemaMap({
           "text-halo-width": 1.5,
         },
       });
-            /* Ink, not accent. Accent means "a cinema" everywhere else on this map,
-         and the one thing on screen that is not a cinema should not borrow its
-         colour. No pulse either: the city pins pulse to invite a click and
-         this is not clickable. */
+            // Ink, not accent, since accent means a cinema everywhere else. No pulse because it
+            // is not clickable.
       map.addLayer({
         id: "origin-ring",
         type: "circle",
@@ -959,11 +825,8 @@ export function CinemaMap({
         },
       });
 
-      /* Each frame sets two paint properties, which forces a repaint, which
-         is the point. Two things keep that honest: it stops entirely once the
-         city pins are not on screen, and it never starts for a viewer whose
-         system asks for reduced motion. An animation nobody can see is just a
-         drain on a laptop battery. */
+      // Sets two paint properties per frame, which forces a repaint. It stops when city pins are
+      // off screen and never starts under reduced motion.
       const stillMotion =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -980,17 +843,14 @@ export function CinemaMap({
         pulseFrame = requestAnimationFrame(pulse);
       }
 
-      /* Covers the race where the viewer picks a country before the style has
-         finished loading. Not animated: the map has only just appeared and
-         there is nothing to fly from. */
+      // Covers choosing a country before the style has loaded. Not animated, since there is
+      // nothing to fly from.
       frameCamera(map, cinemasRef.current, cityRowsRef.current, viewRef.current, false);
       readyRef.current = true;
     });
 
-    /* A pin reports the pick and moves nothing. The camera is driven by state
-       in one place, so a city chosen on the globe and a city chosen from a
-       chip take exactly the same path. Two code paths flying one camera is
-       how you get a map that fights itself. */
+    // A pin reports the pick and moves nothing. The camera is driven from state in one place, so
+    // two code paths cannot fight.
     for (const layer of ["city-dot", "city-label"]) {
       map.on("click", layer, (event) => {
         const name = event.features?.[0]?.properties?.name;
@@ -998,18 +858,15 @@ export function CinemaMap({
       });
     }
 
-    /* A popup, not a navigation, and no camera move. On a map, a click that
-       leaves the page feels like a trap, so the cinema gets named and the
-       viewer decides. Zooming on the same click would push the origin and the
-       route off screen just as they are asked for. */
+    // A popup, not navigation, and no camera move, so the origin and route stay on screen.
     map.on("click", "cinema", (event) => {
       const feature = event.features?.[0];
       if (!feature) return;
 
       const at = (feature.geometry as Point).coordinates as [number, number];
 
-      /* The click is also the request for a route. The screen decides what to
-         do with it, since it holds the origin and the fetch. */
+      // The click also requests a route. The screen decides, since it holds the origin and the
+      // fetch.
       selectRef.current(Number(feature.properties?.id));
 
       new Popup({
@@ -1050,19 +907,14 @@ export function CinemaMap({
     };
   }, [router]);
 
-    /* Props changed, so the live map is updated in place: new data into the
-     existing sources, and one camera move. Nothing is rebuilt.
-
-     No essential: true on any camera call. A viewer who has asked their
-     system for reduced motion gets a jump instead of a journey, which
-     MapLibre does on its own as long as the animation is not declared
-     essential. */
+    // Props changed: update the live map in place with new data and one camera move. No
+    // essential: true, so reduced-motion users get a jump.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
 
-    /* Null when there is no origin, so every cinema reads as inside and the
-       dim never applies. An empty Set would dim all of them. */
+    // Null with no origin, so everything reads as inside and nothing dims. An empty Set would dim
+    // all.
     const inRadius = origin === null ? null : new Set(inRadiusIds);
 
     (map.getSource("cities") as GeoJSONSource | undefined)?.setData(
@@ -1082,8 +934,7 @@ export function CinemaMap({
     frameCamera(map, cinemas, cityRows, { market, city, origin, radiusMetres, focus }, true);
   }, [cinemas, cityRows, market, city, origin, radiusMetres, inRadiusIds, pinNotes, focus]);
 
-    /* Routes get their own effect, so loading a road route does not re-run
-     the camera move above. */
+    // Routes have their own effect so loading one does not re-run the camera move.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
@@ -1096,21 +947,14 @@ export function CinemaMap({
     );
   }, [origin, routes, picks, pinNotes]);
 
-  /* No key, no map, and the page is untouched. Someone cloning this repo with
-     no MapTiler account gets a working hero rather than a broken one. */
+  // No key, no map: a clone without a MapTiler account still gets a working page.
   if (!MAPTILER_KEY) return null;
 
-  /* A layer, not a section. */
   return <div className={styles.map} ref={holder} />;
 }
 
-/* Built as DOM rather than an HTML string. Cinema names come from
-   OpenStreetMap, which is user-contributed, and setHTML on user-contributed
-   text is the entire XSS story in one line. textContent cannot be anything but
-   text.
-
-   The navigation is passed in rather than the router, so this stays a plain
-   function with no hook rules attached to it. */
+// Built as DOM, not an HTML string. Cinema names come from OpenStreetMap, so setHTML would be an
+// XSS hole. The navigation is passed in so this stays a plain function.
 function popupContent(
   cinema: { id: number; name: string; city: string; screenCount: number; note?: string },
   go: (href: string) => void,
@@ -1128,9 +972,7 @@ function popupContent(
     cinema.screenCount === 1 ? "screen" : "screens"
   }`;
 
-  /* A real href, so middle click and copy-link still behave, with the plain
-     click intercepted for a client-side route. A span with an onClick would
-     have neither. */
+  // A real href, so middle click and copy link work, with plain clicks handled client-side.
   const link = document.createElement("a");
   link.href = href;
   link.textContent = "See what is on";
@@ -1141,8 +983,7 @@ function popupContent(
 
   root.append(name, meta);
 
-  /* The pick and the from-price, when the cinema is inside a radius. Text
-     content again, for the same reason as the name. */
+  // The pick and from-price when inside a radius. Text content again, for the same reason.
   if (cinema.note) {
     const note = document.createElement("span");
     note.textContent = cinema.note;
