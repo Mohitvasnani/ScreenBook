@@ -29,7 +29,6 @@ const CinemaMap = dynamic(
   () => import("@/components/CinemaMap").then((m) => m.CinemaMap),
   { ssr: false, loading: () => null },
 );
-
 // 10 km is the middle option because it matches the server's default radius.
 const RADII = [5_000, 10_000, 15_000] as const;
 
@@ -78,7 +77,7 @@ export function CinemasScreen() {
   const { data: cityRows } = useApi(() => api.cinemaCities(), "cities");
 
   // The chosen country, or null for none.
-  const [market, setMarket] = useState<Market | null>(null);
+  const [market, setMarket] = useState<Market | null>("GB");
 
   // A film picked in search. Narrows cinemas to those with a screening still to come.
   const [film, setFilm] = useState<FilmSuggestion | null>(null);
@@ -178,9 +177,9 @@ export function CinemasScreen() {
   // Pressing the chosen country again clears it. The city clears in the same handler so the list
   // does not flash a mismatched city.
   function chooseMarket(next: Market) {
-    const leaving = next === market;
+    if (next === market) return;
     setSelected(null);
-    setMarket(leaving ? null : next);
+    setMarket(next);
     setCity(null);
     setOrigin(null);
     setFocus("selection");
@@ -253,6 +252,22 @@ export function CinemasScreen() {
     }
     return notes;
   }, [within, picks]);
+
+  // Price thirds within the current radius: 0 cheapest, 2 dearest. Relative, so it works in any
+  // currency.
+  const priceBands = useMemo(() => {
+    const priced = (within?.cinemas ?? []).filter((c) => c.fromPriceMinor !== null);
+    const sorted = priced.map((c) => c.fromPriceMinor as number).sort((a, b) => a - b);
+    const bands: Record<number, number> = {};
+    if (sorted.length < 3 || sorted[0] === sorted[sorted.length - 1]) return bands;
+    const lo = sorted[Math.floor(sorted.length / 3)];
+    const hi = sorted[Math.floor((2 * sorted.length) / 3)];
+    for (const c of priced) {
+      const p = c.fromPriceMinor as number;
+      bands[c.id] = p <= lo ? 0 : p <= hi ? 1 : 2;
+    }
+    return bands;
+  }, [within]);
 
   // Road route to the clicked cinema. Clicking is the request.
   const roadRoute = useRoadRoute(selected?.id ?? null, origin, selected?.attempt ?? 0);
@@ -344,6 +359,7 @@ export function CinemasScreen() {
               routes={routes}
               picks={picks}
               pinNotes={pinNotes}
+              priceBands={priceBands}
               focus={focus}
               onPickCity={chooseCity}
               onPickCinema={(id) =>
@@ -474,7 +490,7 @@ export function CinemasScreen() {
                   type="button"
                   className={styles.locateButton}
                   onClick={() => {
-                    setMarket(null);
+                    setMarket("GB");
                     setCity(null);
                     setFilm(null);
                     setOrigin(null);
@@ -519,7 +535,11 @@ export function CinemasScreen() {
             </div>
 
             
-            <RouteLegend picks={picks} note={routeNote} />
+            <RouteLegend
+              picks={picks}
+              note={routeNote}
+              showScale={Object.keys(priceBands).length > 0}
+            />
 
             {picks.length === 0 && routeNote && (
               <p className={styles.locateNote} role="status">

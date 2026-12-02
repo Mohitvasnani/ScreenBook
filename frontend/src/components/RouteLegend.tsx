@@ -9,9 +9,11 @@ import { ROUTE_COLOURS, ROUTE_LABELS, type RoutePick } from "@/utils/routes";
 export function RouteLegend({
   picks,
   note,
+  showScale = false,
 }: {
   picks: RoutePick[];
   note: string | null;
+  showScale?: boolean;
 }) {
   if (picks.length === 0) return null;
 
@@ -39,6 +41,14 @@ export function RouteLegend({
           </li>
         ))}
       </ul>
+
+      {showScale && (
+        <div className={styles.scale} aria-label="Price from cheaper to dearer">
+          <span>Cheaper</span>
+          <span className={styles.ramp} aria-hidden />
+          <span>Dearer</span>
+        </div>
+      )}
 
       {note && (
         <p className={styles.note} role="status">

@@ -60,3 +60,19 @@
   font-size: 13px;
   color: var(--color-n700);
 }
+
+/* Key for the price colours on the pins inside a radius. */
+.scale {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-n500);
+}
+
+.ramp {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3fb97c, #e6c229, #ee7f3b);
+}

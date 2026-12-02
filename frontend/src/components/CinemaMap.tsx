@@ -90,6 +90,7 @@ function featuresFor(
   market: Market | null,
   inRadius: Set<number> | null,
   notes: Record<number, string>,
+  bands: Record<number, number>,
 ): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
@@ -109,6 +110,8 @@ function featuresFor(
           inRadius: inRadius === null || inRadius.has(cinema.id),
           // Pick and from-price for the popup. Only cinemas inside a radius have one.
           note: notes[cinema.id],
+          // Price third inside a radius, or -1 for no band.
+          band: bands[cinema.id] ?? -1,
         },
       })),
   };
@@ -389,6 +392,7 @@ export function CinemaMap({
   routes,
   picks,
   pinNotes,
+  priceBands,
   onPickCity,
   onPickCinema,
 }: {
@@ -412,6 +416,8 @@ export function CinemaMap({
   // Cinema id to the line shown in popups and pick labels, such as Cheapest · from £6.50. Memoise
   // in the parent.
   pinNotes: Record<number, string>;
+  // Cinema id to its price third (0 cheapest, 2 dearest). Memoise in the parent.
+  priceBands: Record<number, number>;
   onPickCity: (city: string) => void;
   onPickCinema: (cinemaId: number) => void;
 }) {
@@ -427,6 +433,7 @@ export function CinemaMap({
   const cityRowsRef = useRef(cityRows);
   const picksRef = useRef(picks);
   const notesRef = useRef(pinNotes);
+  const bandsRef = useRef(priceBands);
 
   // Held in refs as well as props because the build effect must not depend on them, or every
   // click would rebuild the map. Declared first so they are current before the map is built.
@@ -439,6 +446,7 @@ export function CinemaMap({
     cityRowsRef.current = cityRows;
     picksRef.current = picks;
     notesRef.current = pinNotes;
+    bandsRef.current = priceBands;
   });
   useEffect(() => {
     if (!MAPTILER_KEY || !holder.current) return;
@@ -579,7 +587,13 @@ export function CinemaMap({
 
       map.addSource("cinemas", {
         type: "geojson",
-        data: featuresFor(cinemasRef.current, viewRef.current.market, null, notesRef.current),
+        data: featuresFor(
+          cinemasRef.current,
+          viewRef.current.market,
+          null,
+          notesRef.current,
+          bandsRef.current,
+        ),
       });
 
       map.addSource("radius", {
@@ -742,7 +756,19 @@ export function CinemaMap({
         source: "cinemas",
         minzoom: PIN_HANDOVER,
         paint: {
-          "circle-color": accent,
+          "circle-color": [
+            "match",
+            ["get", "band"],
+            0,
+            "#3fb97c",
+            1,
+            "#e6c229",
+            2,
+            "#ee7f3b",
+            -1,
+            accent,
+            "#8a8f98",
+          ],
           "circle-radius": 6,
           "circle-stroke-width": 2,
           "circle-stroke-color": surface,
@@ -921,7 +947,7 @@ export function CinemaMap({
       citiesFor(cityRows, market),
     );
     (map.getSource("cinemas") as GeoJSONSource | undefined)?.setData(
-      featuresFor(cinemas, market, inRadius, pinNotes),
+      featuresFor(cinemas, market, inRadius, pinNotes, priceBands),
     );
     (map.getSource("radius") as GeoJSONSource | undefined)?.setData(
       circleFor(origin, radiusMetres),
@@ -932,7 +958,7 @@ export function CinemaMap({
       
 
     frameCamera(map, cinemas, cityRows, { market, city, origin, radiusMetres, focus }, true);
-  }, [cinemas, cityRows, market, city, origin, radiusMetres, inRadiusIds, pinNotes, focus]);
+  }, [cinemas, cityRows, market, city, origin, radiusMetres, inRadiusIds, pinNotes, priceBands, focus]);
 
     // Routes have their own effect so loading one does not re-run the camera move.
   useEffect(() => {
