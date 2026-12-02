@@ -3,16 +3,9 @@ import Link from "next/link";
 
 import styles from "@/css/SiteFooter.module.css";
 
-/* The footer is where this stops being a cinema site and says what it is: a
-   backend exercise, with its source, its API docs and its author one click
-   away. That is the point of the project, so it belongs on every page.
-
-   Three columns rather than one row. The old version was a single flex line
-   with the links pushed right and the two licence credits wrapping underneath,
-   so the legally required text and the navigation read as one undifferentiated
-   paragraph. Separating them puts the credits in a bottom bar where fine print
-   belongs, and gives the links somewhere to go that is not "the end of a
-   sentence". */
+// The footer says what this is: a backend exercise, with its source, API docs and author one
+// click away, on every page. Credits sit in a bottom bar, apart from the navigation, so the
+// required text does not read as part of it.
 const REPO_URL = "https://github.com/Mohitvasnani/ScreenBook";
 const API_DOCS_URL = "https://cinebook-67pa.onrender.com/swagger-ui/index.html";
 const GITHUB_URL = "https://github.com/mohitvasnani";
@@ -25,10 +18,8 @@ export function SiteFooter() {
   return (
     <footer className={styles.footer}>
       <div className={styles.inner}>
-        {/* The lockup as an image rather than live text. The letterforms are
-            the brand and are already outlined in the SVG, so a webfont that
-            fails to load cannot change them. alt carries the name, so a screen
-            reader and a search engine both still read "ScreenBook". */}
+        {/* The lockup as an image, since the letterforms are the brand and already outlined in
+           the SVG, so a failed webfont cannot change them. alt carries the name. */}
         <div className={styles.brand}>
           <Link href="/" className={styles.logoLink} aria-label="ScreenBook, home">
             <Image
@@ -75,21 +66,17 @@ export function SiteFooter() {
 
       <div className={styles.bottom}>
         <div className={styles.bottomInner}>
-          {/* The cinema rows are OpenStreetMap data under ODbL, which requires
-              this credit wherever they are shown. That is every page with a
-              cinema name on it, not only the one with a map, which is why it
-              lives here rather than beside the map. The basemap tiles carry
-              their own separate credit inside the map itself. */}
+          {/* OpenStreetMap data (ODbL) needs this credit wherever cinema names show, not only
+             beside the map, so it lives here. Basemap tiles carry their own credit inside the
+map. */}
           <p className={styles.fine}>
             Cinema locations from{" "}
             <a href={OSM_COPYRIGHT_URL}>OpenStreetMap contributors</a>, licensed
             ODbL. Screenings, seats and prices are generated.
           </p>
 
-          {/* TMDB asks for this wording, including the disclaimer, wherever
-              their data is shown. Titles, runtimes, release dates and posters
-              all come from them. Posters are hotlinked from their CDN and never
-              re-hosted. */}
+          {/* TMDB asks for this wording, with the disclaimer, wherever their data shows. Posters
+             are hotlinked from their CDN and never re-hosted. */}
           <p className={styles.fine}>
             Film data from <a href={TMDB_URL}>TMDB</a>. This product uses the
             TMDB API but is not endorsed or certified by TMDB.

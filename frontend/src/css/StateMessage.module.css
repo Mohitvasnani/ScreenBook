@@ -1,9 +1,5 @@
-/* Shared by ErrorState and EmptyState. One stylesheet rather than two, because
-   these are the same panel with different contents, and two copies would drift
-   the first time the padding changed.
-
-   Centred and generously padded on purpose: this panel appears where content
-   was expected, so it has to look like a deliberate answer rather than a gap. */
+/* Shared by ErrorState and EmptyState, the same panel with different contents. Centred and padded
+   so it reads as a deliberate answer, not a gap. */
 
 .panel {
   display: flex;
@@ -17,8 +13,7 @@
   text-align: center;
 }
 
-/* Dashed border for empty, solid for error: empty is a shape waiting to be
-   filled, an error is a wall. Same signal the demo badge uses. */
+/* Dashed for empty, solid for error: empty is a shape waiting to be filled, an error is a wall. */
 .empty {
   border-style: dashed;
   background: transparent;

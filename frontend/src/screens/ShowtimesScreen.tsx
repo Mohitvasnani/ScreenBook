@@ -14,53 +14,45 @@ import type { Showtime } from "@/types/api";
 import { clockTimeAt, dateAt, dayWords, money, runtime } from "@/utils/format";
 
 export function ShowtimesScreen() {
-  /* From the route, the same way SeatSelectionScreen reads its showtime id. */
+  // From the route, the way SeatSelectionScreen reads its showtime id.
   const cinemaId = Number(useParams().cinemaId);
 
-  /* Two requests rather than one. The alternative is the showtimes response
-     carrying its cinema on every row, which repeats the same building twelve
-     times to save a round trip, and the two reads are independent so they run
-     in parallel. The cinema is also what the page needs first: without its
-     timezone, every time on this screen would be in the viewer's zone. */
+  // Two independent requests that run in parallel, instead of repeating the cinema on every
+  // showtime row. The cinema is needed first: without its timezone, every time would show in the
+  // viewer's zone.
   const cinema = useApi(() => api.getCinema(cinemaId), `cinema-${cinemaId}`);
 
-  /* Which days have anything on, from the server, on the cinema's own calendar.
-     The strip is built from this rather than from ten days counted in the
-     browser, so it can never offer a day the cinema has nothing for, and it
-     reaches exactly as far ahead as the data does. */
+  // Which days have anything on, from the server, on the cinema's own calendar. The strip never
+  // offers an empty day and reaches exactly as far ahead as the data.
   const days = useApi(() => api.showtimeDays(cinemaId), `days-${cinemaId}`);
-  /* The picked day lives in the URL (?date=), not in component state, so a
-     refresh, a shared link and the back button all keep it. */
+  // The picked day lives in the URL (?date=), so a refresh, a shared link and back all keep it.
   const picked = useSearchParams().get("date");
   const dayList = days.data ?? [];
 
-  /* The URL's day if it still has screenings, otherwise the first day that
-     does. A stale or hand-typed date cannot leave the page on an empty day. */
+  // The URL's day if it still has screenings, otherwise the first day that does, so a stale or
+  // typed date cannot land on an empty day.
   const date =
     picked !== null && dayList.some((day) => day.date === picked)
       ? picked
       : (dayList[0]?.date ?? null);
 
-  /* The browser's history API rather than router.replace, which asks the Next
-     server for the page again and leaves the click unanswered until it does.
-     Next keeps useSearchParams in step with this. Replace, not push: back
-     should leave the cinema, not step through every day looked at. */
+  // The history API, not router.replace, which asks the Next server again and leaves the click
+  // unanswered. Replace, not push, so back leaves the cinema instead of stepping through days.
   function pickDay(next: string) {
-    /* Radix sends "" when the selected day is clicked again. One day is
-       always selected here, so that is ignored. */
+    // Radix sends an empty value when the selected day is clicked again. One day is always
+    // selected, so it is ignored.
     if (next) window.history.replaceState(null, "", `?date=${next}`);
   }
 
-  /* One day's screenings. useApi has no "do not fetch yet", so with no day the
-     fetch resolves an empty list, the same trick the cinemas screen uses. */
+  // One day's screenings. With no day the fetch resolves an empty list, the same trick as the
+  // cinemas screen.
   const showtimes = useApi<Showtime[]>(
     () => (date === null ? Promise.resolve([]) : api.listShowtimes(cinemaId, date)),
     date === null ? `showtimes-${cinemaId}:none` : `showtimes-${cinemaId}:${date}`,
   );
 
-  /* The last day that finished loading, kept on screen while the next one is
-     fetched so the page does not collapse to skeletons on every click. Set
-     during render, React's pattern for state that follows other state. */
+  // The last day that finished loading, kept on screen while the next loads so the page does not
+  // collapse to skeletons. Set during render, React's pattern for state that follows state.
   const [held, setHeld] = useState<{ cinemaId: number; list: Showtime[] } | null>(
     null,
   );
@@ -70,7 +62,7 @@ export function ShowtimesScreen() {
   const list =
     showtimes.data ?? (held?.cinemaId === cinemaId ? held.list : null);
 
-  /* The API returns a flat list; the screen shows them grouped under each film. */
+  // The API returns a flat list; the screen groups it under each film.
   const byFilm = new Map<string, Showtime[]>();
   for (const showtime of list ?? []) {
     byFilm.set(showtime.filmTitle, [...(byFilm.get(showtime.filmTitle) ?? []), showtime]);
@@ -78,9 +70,8 @@ export function ShowtimesScreen() {
 
   const zone = cinema.data?.timezone;
 
-  /* "Today" is a question about where the cinema is, not where the viewer is.
-     At 23:30 in Liverpool it is already tomorrow in Jaipur, and a chip that
-     says otherwise contradicts the times underneath it. */
+  // "Today" is where the cinema is, not where the viewer is. At 23:30 in Liverpool it is already
+  // tomorrow in Jaipur.
   const today = zone ? dateAt(new Date().toISOString(), zone) : null;
 
   const heading =
@@ -91,7 +82,7 @@ export function ShowtimesScreen() {
   const error = cinema.error ?? days.error ?? showtimes.error;
   const loading =
     cinema.loading || days.loading || (date !== null && showtimes.loading);
-  /* True when what is on screen belongs to the previously selected day. */
+  // True when what is on screen belongs to the previously selected day.
   const stale = loading && list !== null && list.length > 0;
   const nothingOn = !loading && !error && (showtimes.data?.length ?? 0) === 0;
 
@@ -104,8 +95,8 @@ export function ShowtimesScreen() {
       <h1 className={styles.title}>{cinema.data?.name ?? "What's on"}</h1>
       <div className={styles.subtitle}>
         <span>{cinema.data?.city ?? "Loading"}</span>
-        {/* The cinema is real, an OpenStreetMap building. Its schedule is not:
-            the seeder invents it. Said here, before the times. */}
+        {/* The cinema is a real OpenStreetMap building. Its schedule is invented by the seeder,
+           and the page says so before the times. */}
         <span className={styles.demoNote}>
           Demo data, not this cinema&apos;s real schedule
         </span>
@@ -189,9 +180,8 @@ export function ShowtimesScreen() {
         />
       )}
 
-      {/* A real cinema with nothing scheduled, which is a different answer from
-          a cinema that does not exist: that one arrives as a 404 and renders
-          above as an error. */}
+      {/* A real cinema with nothing scheduled is a different answer from one that does not
+         exist, which is a 404 shown above as an error. */}
       {nothingOn && (
         <EmptyState
           title="Nothing on here."
@@ -202,13 +192,13 @@ export function ShowtimesScreen() {
       )}
 
       {zone && !error && (
-        /* inert while stale: the old day's times are under the new day's
-           heading, so they must not be clickable or focusable. */
+        // inert while stale: the old day's times sit under the new heading, so they must not be
+        // clickable or focusable.
         <div className={stale ? styles.stale : undefined} inert={stale} aria-busy={stale}>
           {[...byFilm.entries()].map(([film, forFilm]) => (
             <section key={film} className={styles.film}>
-              {/* Off the first screening of the group. Every screening of one
-                  film carries the same poster path, so which one is arbitrary. */}
+              {/* Taken from the first screening of the group. All screenings of a film share a
+                 poster path. */}
               <div className={styles.filmPoster}>
                 <Poster posterPath={forFilm[0].posterPath} title={film} size="w185" />
               </div>
@@ -233,8 +223,7 @@ export function ShowtimesScreen() {
   );
 }
 
-/* Lives here rather than in components/ because nothing else renders one.
-   Move it if that changes. */
+// Lives here because nothing else renders one. Move it if that changes.
 function ShowtimeCard({
   showtime,
   timeZone,

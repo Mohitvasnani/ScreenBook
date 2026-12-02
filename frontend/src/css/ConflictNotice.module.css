@@ -1,6 +1,4 @@
-/* Someone else taking a seat while you were looking at it is a normal event,
-   not an error. Warning-toned and calm, not critical: nothing is broken and
-   there is an obvious next move. */
+/* Losing a seat to someone else is a normal event, not an error. Warning-toned and calm. */
 
 .notice {
   display: flex;

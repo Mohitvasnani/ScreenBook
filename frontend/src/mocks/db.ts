@@ -1,9 +1,6 @@
-/* In-memory stand-in for the Postgres schema, used in demo mode. Mirrors
-   docs/api-contract.md closely enough that swapping in the real API changes no
-   component code.
-
-   State lives in module scope: it survives client-side navigation and resets on
-   a full page reload. */
+// In-memory stand-in for the Postgres schema in demo mode. It mirrors docs/api-contract.md, so
+// swapping in the real API changes no component code. State lives in module scope: it survives
+// client navigation and resets on a full reload.
 
    import { HOLD_TTL_SECONDS } from "@/services/apiConfig";
    import type {
@@ -31,30 +28,21 @@
    const SEATS_PER_ROW = 12;
    const SEAT_ID_BASE = 1000;
    
-   /*    One room shape for every house in the mock, 10 rows of 12, even though V18
-   gives real screens three different layouts in screen.aisle_after. The column
-   is in the contract now and the mock reports its own true shape through
-   AISLE_AFTER, so this is no longer a divergence, only a smaller house. */
+   // One room shape for every mock house, 10 rows of 12. Real screens have three layouts, and the
+   // mock reports its own through AISLE_AFTER.
    export const AISLE_AFTER = [3, 9];
    
-   /* ------------------------------------------------------------------ seats */
+   // Seats
    
-   /* Stands in for the seat_tier table in migration V6. The price uplift it used
-      to carry is gone: V12 replaced base-plus-uplift with a listed price per hall
-      class and tier, because one global uplift is a steep ladder in a cheap hall
-      and nearly flat in an expensive one. */
+   // Stands in for the seat_tier table (V6). Prices come per hall class and tier since V12, not
+   // from one global uplift.
    const SEAT_TIERS: Record<Tier, { displayName: string }> = {
      NORMAL: { displayName: "Normal" },
      PREMIUM: { displayName: "Premium" },
      EXECUTIVE: { displayName: "Executive" },
    };
    
-   /* Stands in for screen.hall_class in V12. Screen 4 is the recliner hall.
-   
-      One room shape for every house in the mock, 10 rows of 12, even though V16
-      gives real screens three different layouts in screen.aisle_after. The column
-      is not in the API contract yet, so the client has nothing to read it from and
-      inventing a shape here would be a divergence rather than a simplification. */
+   // Stands in for screen.hall_class (V12). Screen 4 is the recliner hall.
    const HALL_CLASS_BY_SCREEN: Record<number, HallClass> = {
      1: "STANDARD",
      2: "STANDARD",
@@ -65,8 +53,7 @@
    const hallClassOf = (screenName: string): HallClass =>
      HALL_CLASS_BY_SCREEN[Number(screenName.replace("Screen ", ""))] ?? "STANDARD";
    
-   /* The only place a tier is derived from a row letter, because here it stands in
-      for V6's seed rather than guessing at it. */
+   // The only place a tier is derived from a row letter. It stands in for V6's seed.
    function tierForRow(rowLabel: string): Tier {
      if (rowLabel <= "E") return "NORMAL";
      if (rowLabel <= "H") return "PREMIUM";
@@ -80,10 +67,8 @@
      tier: Tier;
    }
    
-   /* One seat table for every screen at every cinema. That was already true across
-      the four screens and is now true across ten cinemas, which is safe because
-      nothing is stored against a seat: status is always a question about a seat and
-      a showtime together. */
+   // One seat table for every screen at every cinema. Nothing is stored against a seat: status is
+   // always about a seat and a showtime together.
    export const SEATS: SeatPosition[] = ROWS.flatMap((rowLabel, rowIndex) =>
      Array.from({ length: SEATS_PER_ROW }, (_, i) => ({
        id: SEAT_ID_BASE + rowIndex * SEATS_PER_ROW + (i + 1),
@@ -99,21 +84,18 @@
      return SEATS.find((s) => s.id === seatId);
    }
    
-   /* SEATS is built row by row, so filtering it gives reading order with no sort.
-      The real API gets the same order from ORDER BY row_label, seat_number. */
+   // SEATS is built row by row, so filtering it gives reading order. The real API gets the same
+   // from ORDER BY row_label, seat_number.
    export const seatsInOrder = (seatIds: number[]): SeatPosition[] =>
      SEATS.filter((seat) => seatIds.includes(seat.id));
    
-   /* -------------------------------------------------------------- showtimes */
+   // Showtimes
    
-   /* The response shape plus nothing. cinemaId is in the contract, so MockShowtime
-      is Showtime: the alias stays because this module reads cinemaId constantly to
-      find a screening's zone and currency, and naming that intent is worth one
-      line. */
+   // MockShowtime is Showtime, since cinemaId is in the contract. The alias names the intent:
+   // this module reads cinemaId to find a screening's zone and currency.
    type MockShowtime = Showtime;
    
-   /* Films are invented. Real titles drag in studio-owned posters and nothing here
-      needs them to be real. */
+   // Films are invented, so there are no studio posters to worry about.
    const isoDateDaysAgo = (days: number): string => {
   const d = new Date();
   d.setDate(d.getDate() - days);
@@ -141,10 +123,9 @@ const FILMS = [
   },
 ];
 
-/* The films as the suggest endpoint returns them. The ids are positions in
-   FILMS plus one, which is stable because FILMS is a constant, and the
-   overviews are invented for the same reason the titles are. Every mock film is
-   shown in both countries, so there is no region to model. */
+// The films as the suggest endpoint returns them. Ids are position in FILMS plus one, which is
+// stable because FILMS is constant. Every mock film shows in both countries, so no region is
+// modelled.
 const OVERVIEWS = [
   "A police chief and an officer investigate a creature in a remote village.",
   "Two years after the war, a new threat arrives and there is no third time.",
@@ -162,14 +143,9 @@ export const MOCK_FILMS: FilmSuggestion[] = FILMS.map((film, index) => ({
 const RELEASED_ON_BY_TITLE = new Map(
   FILMS.map((film) => [film.title, film.releasedOn] as const),
 );
-   /* Chosen so every rule is reachable: the daytime weekday screenings fire
-      nothing, the evening ones fire the evening band, and Friday and Saturday add
-      the weekend band on top. No price per slot: a seat's price comes from its
-      hall class and tier.
-   
-      Ordered by screen, which matters. A cinema with two screens takes the first
-      six of these, so a screening's position in this list is stable whatever the
-      cinema's size, and so is the id built from it. */
+   // Chosen so every pricing rule is reachable: weekday daytime fires nothing, evenings fire the
+   // evening band, Friday and Saturday add the weekend band. Ordered by screen, so a screening's
+   // position, and the id built from it, is stable whatever the cinema's size.
    const SLOTS = [
      { film: 0, screen: 1, hour: 10, minute: 0 },
      { film: 0, screen: 1, hour: 13, minute: 20 },
@@ -183,8 +159,8 @@ const RELEASED_ON_BY_TITLE = new Map(
      { film: 0, screen: 4, hour: 20, minute: 20 },
    ];
    
-   /* Today and the ten days after it, which is the real booking window: the seeder
-      keeps screenbook.seed.days = 11, counting today. */
+   // Today and the next ten days, matching the real booking window (seed.days = 11, counting
+   // today).
    export const MOCK_DAYS = 11;
 
    function showtimesAt(cinema: MockCinema): MockShowtime[] {
@@ -192,22 +168,17 @@ const RELEASED_ON_BY_TITLE = new Map(
        SLOTS.flatMap((slot, index) => {
        if (slot.screen > cinema.screens) return [];
    
-       /* This slot on day N at this cinema, in this cinema's own clock, where day 0
-          is today there.
-   
-          The three steps are the same as V13's SQL and the seeder's: today's date
-          where the cinema is, a wall clock reading on it, then a real instant. */
+       // This slot on day N in the cinema's own clock: today's date there, a wall-clock reading
+       // on it, then a real instant. Same three steps as V13 and the seeder.
        const startsAt = localInstant(cinema.timezone, day, slot.hour, slot.minute);
 
-       /* Today's slots that have gone are not listed, as in the seeder, which
-          only inserts starts_at > now(). */
+       // Slots already past today are skipped, as in the seeder.
        if (startsAt.getTime() <= Date.now()) return [];
    
        return [
          {
-           /* Cinema in the hundreds, slot in the units, so an id that turns up in
-              a URL says which cinema it belongs to. Stable across reloads, which
-              the seeded occupancy below depends on. */
+           // Cinema in the hundreds, slot in the units, so an id in a URL says which cinema it
+           // belongs to. Stable across reloads, which the seeded occupancy depends on.
            id: cinema.id * 10_000 + day * 100 + index + 1,
            cinemaId: cinema.id,
                       filmTitle: FILMS[slot.film].title,
@@ -215,8 +186,8 @@ const RELEASED_ON_BY_TITLE = new Map(
            screenName: `Screen ${slot.screen}`,
            startsAt: startsAt.toISOString(),
            runtimeMinutes: FILMS[slot.film].runtime,
-           /* Both prices depend on how full the house is, so they are worked out
-              per request in the handler rather than frozen into this list. */
+           // Prices depend on how full the house is, so they are worked out per request in the
+           // handler.
            basePriceMinor: 0,
            priceMinor: 0,
            currency: cinema.currency,
@@ -236,37 +207,33 @@ const RELEASED_ON_BY_TITLE = new Map(
    export const showtimesForCinema = (cinemaId: number): MockShowtime[] =>
      SHOWTIMES.filter((s) => s.cinemaId === cinemaId);
    
-   /* Both lists come from CINEMAS, so a screening without a cinema is impossible
-      and a fallback would only hide the day that stops being true. */
+   // Both lists come from CINEMAS, so a screening without a cinema is impossible and a fallback
+   // would only hide a bug.
    function zoneOf(showtime: MockShowtime): string {
      const cinema = cinemaById(showtime.cinemaId);
      if (!cinema) throw new Error(`Showtime ${showtime.id} has no cinema.`);
      return cinema.timezone;
    }
    
-   /* The listed price, before any rule. Stands in for the join from
-      seat_availability to hall_class_tier_price, and like that join it has to name
-      the currency: since V17 the table is keyed on it, and picking a ladder by hall
-      class and tier alone would price a Liverpool seat in paise. */
+   // The listed price before any rule. Stands in for the join to hall_class_tier_price, which is
+   // keyed on currency since V17, so a Liverpool seat is never priced in paise.
    export function listedPriceMinor(showtime: MockShowtime, seat: SeatPosition): number {
      return listedPrice(showtime.currency, hallClassOf(showtime.screenName), seat.tier);
    }
    
-   /* ------------------------------------------- pre-existing occupancy */
+   // Pre-existing occupancy
    
-   /* Every cinema's fifth slot is seeded full, so the sold-out card is visible
-      wherever a viewer lands rather than at one cinema only. A single screen house
-      has three screenings and so has none, which is the honest version: not every
-      cinema has a sold-out show tonight. */
+   // Every cinema's fifth slot is seeded full, so a sold-out card shows wherever a viewer lands.
+   // A single-screen house has none, which is honest.
    const isSoldOut = (showtimeId: number) => showtimeId % 100 === 5;
    
-   /* Derived from the ids rather than random, so a reload shows the same cinema. */
+   // Derived from ids, not random, so a reload shows the same cinema.
    function seededBooked(showtimeId: number, seatId: number): boolean {
      if (isSoldOut(showtimeId)) return true;
      return (seatId * 7 + showtimeId * 13) % 11 < 3;
    }
    
-   /* Other people's live holds. Permanent, since there is nobody to let them lapse. */
+   // Other people's live holds. Permanent, since nobody is there to let them lapse.
    function seededHeld(showtimeId: number, seatId: number): boolean {
      return !seededBooked(showtimeId, seatId) && (seatId * 5 + showtimeId * 3) % 17 === 0;
    }
@@ -274,8 +241,7 @@ const RELEASED_ON_BY_TITLE = new Map(
    export interface HoldRecord {
      holdId: string;
      showtimeId: number;
-     /* The hold is the unit: it expires whole and converts whole, so there is no
-        per-seat state here. */
+     // The hold is the unit: it expires and converts whole, so there is no per-seat state.
      seatIds: number[];
        pricingByTier: Map<Tier, Pricing>;
      expiresAt: number; // epoch ms
@@ -292,14 +258,13 @@ const RELEASED_ON_BY_TITLE = new Map(
    export const getBooking = (reference: string) => bookings.get(reference);
 
    
-/* What one seat on this hold costs: the adjusted price of its own tier,
-   frozen when the hold was claimed. */
+// What one seat on this hold costs: its tier's adjusted price, frozen when the hold was claimed.
 export function priceOfSeat(hold: HoldRecord, seat: SeatPosition): number {
   return hold.pricingByTier.get(seat.tier)!.adjustedMinor;
 }
 
-/* One group per tier on the hold, cheapest first, as the server reports it.
-   The zero bands are kept on the hold and filtered out here. */
+// One group per tier on the hold, cheapest first, as the server reports it. Zero bands are
+// filtered out here.
 export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): PricingGroup[] {
   return [...hold.pricingByTier.entries()]
     .map(([tier, pricing]) => ({
@@ -330,9 +295,9 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      return undefined;
    }
    
-   /* Nothing stores HELD against a seat: it is worked out per request from
-      bookings and unexpired holds, which is why a hold expires with no timer and
-      no cleanup job. Same rule as the seat_availability view. */
+   // HELD is never stored against a seat. It is worked out per request from bookings and
+   // unexpired holds, so a hold expires with no timer or cleanup job. Same rule as the
+   // seat_availability view.
    export function seatStatus(showtimeId: number, seatId: number): SeatStatus {
      if (isBooked(showtimeId, seatId)) return "BOOKED";
      if (seededHeld(showtimeId, seatId)) return "HELD";
@@ -347,10 +312,9 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      );
    }
    
-   /* ---------------------------------------------------------------- pricing */
+   // Pricing
    
-   /* Booked plus held, which is what the occupancy rule counts. Stands in for
-      showtime_occupancy. */
+   // Booked plus held, which is what the occupancy rule counts. Stands in for showtime_occupancy.
    export function seatsTakenFor(showtimeId: number): number {
      return SEATS_TOTAL - seatsAvailableFor(showtimeId);
    }
@@ -362,23 +326,20 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
        SEATS_TOTAL,
        new Date(showtime.startsAt),
        new Date(),
-       /* The cinema's zone, not one global value. A 19:10 screening is an evening
-          show in Liverpool and in Jaipur, and with a single hardcoded zone only
-          one of those two would be true. */
+       // The cinema's own zone, not one global value, since 19:10 is an evening show in both
+       // Liverpool and Jaipur.
           zoneOf(showtime),
        RELEASED_ON_BY_TITLE.get(showtime.filmTitle) ?? null,
      );
    }
    
-   /* The handler checks the showtime first, so the empty case is for the type,
-      not a real one. */
+   // The handler checks the showtime first, so this empty case exists only for the type.
    export function seatMapFor(showtimeId: number): Seat[] {
      const showtime = findShowtime(showtimeId);
      if (!showtime) return [];
    
-     /* One pricing call per distinct listed price, so three for a house of 120
-        rather than 120. The rules are facts about the screening; only the base
-        they scale differs between tiers. */
+     // One pricing call per distinct listed price (three for a house of 120). The rules are about
+     // the screening; only the base differs between tiers.
      const byBase = new Map<number, Pricing>();
    
      return SEATS.map((seat) => {
@@ -399,20 +360,19 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      });
    }
    
-   /* The cheapest listed seat in this house, which is the base the "from" price
-      and the rate panel are both built on. */
+   // The cheapest listed seat in this house, the base for the from price and the rate panel.
    const cheapestListed = (showtime: MockShowtime): number =>
      listedPrice(showtime.currency, hallClassOf(showtime.screenName), "NORMAL");
    
-   /* The percentages for the whole map. Any tier's breakdown answers for all of
-      them, because only the base differs, so this uses the cheapest. */
+   // The percentages for the whole map. Any tier's breakdown gives them, since only the base
+   // differs.
    export function priceRatesFor(showtimeId: number): PriceRate[] {
      const showtime = findShowtime(showtimeId);
      if (!showtime) return [];
      return asRates(pricingFor(showtime, cheapestListed(showtime)));
    }
    
-   /* The cheapest seat actually on sale, for the showtimes list. */
+   // The cheapest seat actually on sale, for the showtimes list.
    export function fromPriceFor(showtimeId: number): {
      basePriceMinor: number;
      priceMinor: number;
@@ -426,24 +386,9 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      };
    }
 
-      /* The cheapest price on sale at each of these cinemas inside the window. This
-      is the mock's CinemaListService.
-
-      Same two-layer split as the server, for the same reason: cinemas.ts returned
-      rows with a null price because geography is all it knows, and the minimum has
-      to be taken over pricingFor's output rather than over the base price. The
-      rules key off occupancy, lead time, time of day, day of week and weeks since
-      release, so a "from" price built on the base alone would sit well under
-      anything anyone is charged, which is worse than no price at all.
-
-      The window takes one clock reading. pricingFor takes its own, as it does
-      everywhere else in this file, so this does not pretend to the single-snapshot
-      guarantee CinemaListService gets from one readOnly transaction. In a mock
-      with ten cinemas and no concurrent writes there is nothing for that
-      guarantee to protect.
-
-      A cinema with no screening in the window keeps its null. Absence of a price
-      and a price of zero are different answers and only one of them is honest. */
+      // The mock's CinemaListService: the cheapest price on sale per cinema in the window, taken
+      // over pricingFor's output and not the base price, because the rules move it. No screening
+      // in the window keeps null, since no price and a zero price differ.
    export function priceCinemas(
      rows: NearestCinema[],
      windowHours: number,
@@ -469,7 +414,7 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      });
    }
    
-   /* ----------------------------------------------------------------- writes */
+   // Writes
    
    export type HoldOutcome =
      | { ok: true; hold: HoldRecord; seats: SeatPosition[] }
@@ -477,8 +422,8 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      | { ok: false; reason: "no-such-seat"; seatId: number }
      | { ok: false; reason: "unavailable"; unavailable: UnavailableSeat[] };
    
-   /* All or nothing: every seat is checked before anything is written, so a losing
-      claim leaves no hold behind. */
+   // All or nothing: every seat is checked before anything is written, so a losing claim leaves
+   // no hold.
    export function createHold(showtimeId: number, seatIds: number[]): HoldOutcome {
      const showtime = findShowtime(showtimeId);
      if (!showtime) return { ok: false, reason: "no-such-showtime" };
@@ -501,10 +446,8 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
    
      const seats = seatsInOrder([...seatIds].sort((a, b) => a - b));
    
-       /* Priced before the hold is written, so the request's own seats are not
-     counted in its own occupancy. One breakdown per tier on the hold, each
-     from that tier's own listed price, exactly as the server does it: the
-     percentages are the same for every tier and the money is not. */
+       // Priced before the hold is written, so the request's own seats are not in its own
+       // occupancy. One breakdown per tier: the percentages are shared, the money is not.
   const pricingByTier = new Map<Tier, Pricing>();
   for (const seat of seats) {
     if (!pricingByTier.has(seat.tier)) {
@@ -513,7 +456,7 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
   }
 
   const hold: HoldRecord = {
-    /* v4 here; the real service issues v7 so the index stays time-ordered. */
+    // v4 here. The real service issues v7 so the index stays time-ordered.
     holdId: crypto.randomUUID(),
     showtimeId,
     seatIds: seats.map((seat) => seat.id),
@@ -529,8 +472,7 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      | { ok: true }
      | { ok: false; reason: "no-such-hold" | "already-converted" };
    
-   /* Pushing expiry into the past frees every seat on the hold, because status is
-      derived from it. Nothing else needs updating. */
+   // Expiring the hold in the past frees every seat on it, because status is derived from it.
    export function releaseHold(holdId: string): ReleaseOutcome {
      const hold = holds.get(holdId);
      if (!hold) return { ok: false, reason: "no-such-hold" };
@@ -560,10 +502,8 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
        bookedKeys.add(key(hold.showtimeId, seat.id));
      }
    
-     /* The price comes off the hold, never recomputed. Once occupancy is an
-        input, working it out again here would charge a number the customer never
-        saw, and the house has very likely filled since they picked their seats.
-        No stored total: it is the sum of the lines. */
+     // The price comes off the hold, never recomputed: occupancy is an input, and the house may
+     // have filled since the customer picked. No stored total; it is the sum of the lines.
      const bookedSeats: BookedSeat[] = seats.map((seat) => ({
        rowLabel: seat.rowLabel,
        seatNumber: seat.seatNumber,
@@ -586,7 +526,7 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      return { ok: true, booking };
    }
    
-   /* No I, L, O, U, 0 or 1, so the code survives being read out over a phone. */
+   // No I, L, O, U, 0 or 1, so the code survives being read out over a phone.
    const REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
    
    function newBookingReference(): string {
@@ -602,11 +542,10 @@ export function pricingGroupsOf(hold: HoldRecord, seats: SeatPosition[]): Pricin
      return Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
    }
    
-   /* ------------------------------------------------------- idempotency keys */
+   // Idempotency keys
    
-   /* Mirrors the idempotency_key table. No in-progress state: JavaScript handles
-      one request at a time here, so the window the real server has to guard
-      against cannot open. */
+   // Mirrors the idempotency_key table. No in-progress state, since JavaScript handles one
+   // request at a time here.
    const idempotencyKeys = new Map<string, { requestHash: string; reference: string }>();
    
    export const findIdempotency = (idempotencyKey: string) =>

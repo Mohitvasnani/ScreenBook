@@ -19,20 +19,16 @@ import {
 import type { LoginRequest, SignupRequest, User } from "@/types/api";
 
 interface AuthState {
-  /* null is "guest", which is a normal state and not a failure. */
+  // null is guest, a normal state and not a failure.
   user: User | null;
-  /* False until the startup check settles. The header and the route guards
-     both have to wait on this: showing "Sign in" for one frame to someone who
-     is already signed in is worse than showing nothing. */
+  // False until the startup check settles. The header and route guards wait on it, since flashing
+  // Sign in at someone already signed in is worse than showing nothing.
   ready: boolean;
-  /* The server caps a hold at 3 for a guest and 6 for a member. Mirrored here
-     so the UI can stop you at the limit rather than letting the API refuse
-     you, the same reason adjacency is mirrored. The server stays the
-     authority; this is only ever a courtesy. */
+  // The server caps a hold per guest or member. Mirrored here so the UI stops you at the limit
+  // instead of the API refusing. The server stays the authority.
   maxSeats: number;
-  /* These deliberately let the error through. A form needs to render "that
-     email is taken" itself, and swallowing it here would leave the caller
-     with no way to tell success from failure. */
+  // These let the error through on purpose: a form must render that the email is taken itself,
+  // and swallowing it would hide success from failure.
   logIn: (body: LoginRequest) => Promise<void>;
   signUp: (body: SignupRequest) => Promise<void>;
   logOut: () => Promise<void>;
@@ -42,7 +38,7 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  /* Mock mode has no session to find, so there is nothing to wait for. */
+  // Mock mode has no session to find, so there is nothing to wait for.
   const [ready, setReady] = useState(!AUTH_ENABLED);
 
   useEffect(() => {
@@ -55,10 +51,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const me = await api.me();
         if (!cancelled) setUser(me);
       } catch {
-        /* Swallowed on purpose. A 401 here means "you are a guest", which is
-           the common case and not something to put on screen. Any other
-           failure also lands in guest state, which is the safe default: the
-           worst consequence is being asked to sign in again. */
+        // Swallowed on purpose. A 401 means guest, the common case. Any other failure also lands
+        // in guest state, the safe default: the worst case is being asked to sign in again.
         if (!cancelled) setUser(null);
       } finally {
         if (!cancelled) setReady(true);
@@ -82,9 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logOut();
     } finally {
-      /* Cleared even when the call failed. The cookies may already be gone,
-         and leaving the UI signed in after someone pressed Log out is the
-         worse of the two wrong answers. */
+      // Cleared even when the call failed. The cookies may be gone, and staying signed in after
+      // Log out is the worse wrong answer.
       setUser(null);
     }
   }, []);
@@ -106,9 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthState {
   const value = useContext(AuthContext);
-  /* Throws rather than returning a guest default. A component reading auth
-     outside the provider is a wiring mistake, and a silent "you are a guest"
-     would hide it until someone noticed they could never sign in. */
+  // Throws instead of returning a guest default. Reading auth outside the provider is a wiring
+  // mistake, and a silent guest would hide it.
   if (!value) throw new Error("useAuth must be used inside AuthProvider");
   return value;
 }

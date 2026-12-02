@@ -1,13 +1,6 @@
-/* The cinemas, for demo mode. Stands in for migration V18.
-
-   Real buildings at real coordinates, taken from the same OpenStreetMap rows
-   the migration uses, because the nearest-cinema list is the feature this data
-   exists to demonstrate and made-up coordinates would demonstrate nothing. Ten
-   rather than the server's 130: enough that Liverpool has a plausible cluster
-   and the currency split is visible, few enough to read.
-
-   Six are in England and four in India, so GBP and INR are both exercised and
-   two different clocks decide what counts as an evening. */
+// The cinemas for demo mode, standing in for V18. Real buildings at real coordinates from the
+// same OpenStreetMap rows, since made-up coordinates would not demonstrate the nearest list. Six
+// in England and four in India, so GBP and INR and two clocks are all exercised.
 
    import type { Cinema, CinemaDetail, NearestCinema, CinemaCity } from "@/types/api";
 
@@ -21,10 +14,8 @@
      longitude: number;
      currency: string;
      timezone: string;
-     /* How many of the four slot screens this cinema has. The mock keeps one room
-        shape for every house, 10 rows of 12, because screen.aisle_after is not in
-        the API contract yet. What varies is how many screens there are, which is
-        what makes two cinemas list different numbers of showtimes. */
+     // How many of the four slot screens this cinema has. Every house has one room shape (10 rows
+     // of 12); what varies is the screen count, so cinemas list different numbers of showtimes.
      screens: number;
    }
    
@@ -87,8 +78,8 @@
        longitude: -2.867719,
        currency: "GBP",
        timezone: "Europe/London",
-       /* A genuine single screen, which is why the nearby list shows one cinema
-          with three showtimes next to another with ten. */
+       // A genuine single screen, so the nearby list shows one cinema with three showtimes next
+       // to another with ten.
        screens: 1,
      },
      {
@@ -113,8 +104,8 @@
        longitude: 75.771365,
        currency: "INR",
        timezone: "Asia/Kolkata",
-       /* Four, matching the server: V18 hands V3's four original screens to this
-          cinema, which is why it is the one with a luxury hall. */
+       // Four screens, matching the server: V18 gives V3's original four to this cinema, which is
+       // why it has the luxury hall.
        screens: 4,
      },
      {
@@ -158,19 +149,17 @@
    export const cinemaById = (cinemaId: number): MockCinema | undefined =>
      CINEMAS.find((cinema) => cinema.id === cinemaId);
    
-   /* ------------------------------------------------------------- distance */
+   // Distance
    
-   /* The mean earth radius PostGIS uses for sphere distance, so this and
-      ST_Distance(..., false) agree to the metre. */
+   // The mean earth radius PostGIS uses for sphere distance, so this agrees with ST_Distance(...,
+   // false) to the metre.
    const EARTH_RADIUS_M = 6_371_008.8;
    
    const radians = (degrees: number) => (degrees * Math.PI) / 180;
    
-   /* Haversine on a sphere, which is the same model the server reports distances
-      in. Not the spheroid: ST_Distance defaults to it, CinemaQuery passes false to
-      turn it off, and the two differ by around 0.3 percent. Matching the server's
-      choice matters more than being 0.3 percent closer to the truth, because a
-      list whose ordering and whose numbers disagree is a visible bug. */
+   // Haversine on a sphere, the model the server reports in. ST_Distance defaults to the
+   // spheroid, which differs by about 0.3 percent, but matching the server matters more: ordering
+   // and numbers must agree.
    export function distanceMetres(
      fromLat: number,
      fromLon: number,
@@ -187,17 +176,15 @@
      return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
    }
    
-   /* ---------------------------------------------------------------- shapes */
+   // Shapes
    
    export const toSummary = (cinema: MockCinema): Cinema => ({
      id: cinema.id,
      name: cinema.name,
      city: cinema.city,
      state: cinema.state,
-          /* Derived here rather than added to all ten rows, because this file stands
-        in for V18 and V22 together, and V22's backfill derives country from
-        state with exactly this test. The server reads a column; the mock
-        computes what the migration computed. */
+          // Derived here, not added to all ten rows, because this file stands in for V18 and V22
+          // together and V22's backfill derives country from state the same way.
      country: cinema.state === "England" || cinema.state === "Scotland" ? "GB" : "IN",
      latitude: cinema.latitude,
      longitude: cinema.longitude,
@@ -211,16 +198,11 @@
      timezone: cinema.timezone,
    });
    
-   /* Sorted by distance and sliced, which is what ORDER BY <-> LIMIT n does. Ten
-      rows means no index to stand in for, and a comment saying so is more honest
-      than a fake one. */
-      /* Sorted by distance and sliced, which is what ORDER BY <-> LIMIT n does. Ten
-      rows means no index to stand in for, and a comment saying so is more honest
-      than a fake one.
-
-      fromPriceMinor goes out null, for the reason CinemaQuery constructs it null:
-      geography is all this layer knows. The price is attached in db.ts, which is
-      where the mock's CinemaListService lives. */
+   // Sorted by distance and sliced, as ORDER BY <-> LIMIT n does. Ten rows means no index to
+   // stand in for.
+      // Sorted and sliced like ORDER BY <-> LIMIT n. fromPriceMinor goes out null, as CinemaQuery
+      // constructs it, because geography is all this layer knows. db.ts attaches the price, where
+      // the mock's CinemaListService lives.
    export function nearest(lat: number, lon: number, limit: number): NearestCinema[] {
      return CINEMAS.map((cinema) => ({
        ...toSummary(cinema),
@@ -233,14 +215,9 @@
        .slice(0, limit);
    }
 
-   /* Every cinema within a radius, nearest first. ST_DWithin plus the same
-      ORDER BY <-> the nearest list uses.
-
-      The filter runs on the unrounded distance and the rounding happens after it,
-      because the server compares the true distance and reports a rounded one.
-      Filtering on the rounded number would let a cinema at 10000.4m through a 10km
-      radius, which is the same class of boundary disagreement CinemaQuery passes
-      use_spheroid false to avoid in the other direction. */
+   // Every cinema within a radius, nearest first: ST_DWithin plus the nearest list's ordering.
+   // The filter uses the unrounded distance and rounding happens after, as on the server, so a
+   // cinema at 10000.4m is not let into a 10km radius.
    export function within(lat: number, lon: number, metres: number): NearestCinema[] {
      return CINEMAS.map((cinema) => ({
        cinema,
@@ -255,13 +232,9 @@
        }));
    }
 
-   /* One row per city, grouped and averaged the way CITIES does it.
-
-      ST_Centroid(ST_Collect(points)) over points is their arithmetic mean, so a
-      plain mean here is the same number rather than an approximation of it.
-
-      Grouped on state and city, not city alone, matching the GROUP BY. Two cities
-      can share a name across states and the server does not merge them. */
+   // One row per city, grouped and averaged as CITIES does it. A plain mean equals
+   // ST_Centroid(ST_Collect(points)). Grouped on state and city, since two cities can share a
+   // name across states.
    export function cities(): CinemaCity[] {
      const groups = new Map<string, MockCinema[]>();
 

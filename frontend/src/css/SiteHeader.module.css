@@ -1,5 +1,4 @@
-/* Sticky with a translucent fill, so content reads as passing underneath rather
-   than colliding with an opaque slab. */
+/* Sticky with a translucent fill, so content passes underneath instead of colliding with a slab. */
 .header {
   position: sticky;
   top: 0;
@@ -12,10 +11,8 @@
     border-color 160ms ease;
 }
 
-/* The scrolled state does two things: it earns a shadow, because the header is
-   now overlapping content rather than sitting above it, and it gives back
-   vertical space by shrinking. Nothing moves horizontally, so the nav and badge
-   stay where the eye left them. */
+/* The scrolled state earns a shadow, since the header now overlaps content, and shrinks to give
+   back space. Nothing moves horizontally. */
 .scrolled {
   border-bottom-color: var(--color-line-strong);
   box-shadow: var(--shadow-lifted);
@@ -64,8 +61,7 @@
   color: var(--color-accent);
 }
 
-/* Badges share everything but their fill, so the shared rules live in one
-   place and the two variants only override what differs. */
+/* Badges share everything but fill, so shared rules live in one place. */
 .badgeDemo,
 .badgeLive {
   display: inline-flex;
@@ -80,17 +76,13 @@
   letter-spacing: 0.04em;
 }
 
-
-
-/* Demo is the quiet one: outlined rather than filled, so it reads as a label
-   and not as a claim. Without a rule of its own it inherited nothing and
-   rendered as bare text next to a carefully styled wordmark. */
+/* Demo is quiet: outlined, so it reads as a label, not a claim. */
 .badgeDemo {
   border: 1px solid var(--color-line-strong);
   color: var(--color-n700);
 }
 
-/* Live is the loud one: solid ivory, because it means the seats are shared. */
+/* Live is loud: solid ivory, since it means the seats are shared. */
 .badgeLive {
   background: var(--color-ink);
   color: var(--color-bg);
@@ -129,18 +121,15 @@
   color: var(--color-ink);
   border-bottom: 2px solid var(--color-ink);
 }
-/* The auth cluster sits after .nav, which has margin-left: auto, so it rides
-   the right edge. .bar already wraps, so on a narrow screen this drops to a
-   second line rather than crushing the nav. */
+/* The auth cluster sits after .nav, which has margin-left: auto, so it rides the right edge and
+   drops to a second line on narrow screens. */
    .account {
     display: flex;
     align-items: center;
     gap: 14px;
     font-size: 14px;
-    /* Roughly the width of the signed-out state, reserved so the nav does not
-       jump leftward when the startup check lands. The signed-in name is wider
-       and will still shift a little, which is the cheaper of the two problems:
-       the alternative is rendering a guess about who you are. */
+    /* About the width of the signed-out state, reserved so the nav does not jump when the startup
+       check lands. The signed-in name shifts it a little, the cheaper problem. */
     min-width: 72px;
     justify-content: flex-end;
   }

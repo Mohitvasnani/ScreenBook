@@ -1,5 +1,4 @@
-/* Element-level defaults only. Anything that styles a specific component
-   belongs in that component's .module.css. */
+/* Element-level defaults only. Component styles live in that component's .module.css. */
 
    *,
    *::before,

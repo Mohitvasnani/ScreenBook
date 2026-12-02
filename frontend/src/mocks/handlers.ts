@@ -1,7 +1,6 @@
-/* The mock implementation of docs/api-contract.md, running in a service worker
-   so the app's fetch calls are intercepted before they leave the page. Status
-   codes and error bodies match the contract exactly: when the Spring service
-   replaces this, no component changes. */
+// Mock implementation of docs/api-contract.md, running in a service worker so fetch calls are
+// intercepted. Status codes and error bodies match the contract, so replacing it with Spring
+// changes no component.
 
    import { delay, http, HttpResponse } from "msw";
 
@@ -51,26 +50,21 @@
   } from "./db";
    
    
-   /* Enough latency that loading states are real rather than theoretical. */
+   // Enough latency that loading states are real.
    const LATENCY_MS = 180;
-      /* Mirrors screenbook.cinemas.nearest-default-results and
-      nearest-max-results in application.properties. If you change one, change
-      both, same as the pricing bands. */
+      // Mirrors screenbook.cinemas.nearest-default-results and nearest-max-results in
+      // application.properties. Change one, change both.
       const NEAREST_DEFAULT = 5;
       const NEAREST_MAX = 20;
-            /* Mirrors screenbook.cinemas.within-default-metres, within-max-metres and
-      from-price-window-hours. Same rule as the nearest pair: if you change one,
-      change both. */
+            // Mirrors screenbook.cinemas.within-default-metres, within-max-metres and from-price-
+            // window-hours. Change one, change both.
       const WITHIN_DEFAULT = 10_000;
       const WITHIN_MAX = 50_000;
       const FROM_PRICE_WINDOW_HOURS = 24;
 
-      /* Spring's own 400, not one of our problem types. A missing or unparseable
-      query parameter never reaches a controller, so there is nothing to throw an
-      ApiException: spring.mvc.problemdetails.enabled turns Spring's internal
-      exception into problem+json with type about:blank instead. Reproduced
-      exactly, so the client's unknown-slug path is exercised in demo mode rather
-      than only in production. */
+      // Spring's own 400, not one of our problem types: a missing or unparseable query parameter
+      // never reaches a controller. Reproduced exactly, so demo mode exercises the client's
+      // unknown-slug path.
       const badRequest = (instance: string, detail: string) =>
         problemResponse({
           type: "about:blank",
@@ -103,9 +97,8 @@
    const invalid = (instance: string, detail: string) =>
      problemResponse(problem("validation-failed", 422, "Validation failed", detail, instance));
    
-   /* Every seat on a hold carries the price frozen when it was claimed, not a
-   price worked out now. That is the whole point of the freeze: the house fills
-   while a customer is at the checkout. Each seat carries its own tier's price. */
+   // Every seat on a hold carries the price frozen when it was claimed, because the house fills
+   // while a customer is at checkout. Each seat has its own tier's price.
 function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
   return seats.map((seat) => ({
     seatId: seat.id,
@@ -119,7 +112,7 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
    const totalOf = (seats: HeldSeat[]) =>
      seats.reduce((sum, seat) => sum + seat.priceMinor, 0);
    
-   /* Reads naturally for one seat and for several, matching the service. */
+   // Reads naturally for one seat or several, matching the service.
    function unavailableDetail(requested: number, lost: UnavailableSeat[]): string {
      if (requested === 1) {
        return `Seat ${lost[0].rowLabel}${lost[0].seatNumber} is already held or booked for this showtime.`;
@@ -129,11 +122,9 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
    
    
    export const handlers = [
-       /* country is a filter, not a required parameter, because the globe's opening
-       state shows both markets at once. An unrecognised code is an empty list
-       rather than a 400, matching CinemaQuery.inCountry: cinema.country is a
-       foreign key to V22's country table, so the database already defines which
-       codes exist, and "cinemas in ZZ" has an honest answer. */
+       // country is an optional filter. An unrecognised code is an empty list, not a 400,
+       // matching CinemaQuery.inCountry: cinema.country is a foreign key, so the database defines
+       // which codes exist.
     http.get("/api/cinemas", async ({ request }) => {
       await delay(LATENCY_MS);
 
@@ -141,8 +132,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       const country = params.get("country");
       const filmId = params.get("filmId");
 
-      /* filmId keeps the cinemas with a screening of that film still to come,
-         which in the mock is a showtime of that title after now. */
+      // filmId keeps cinemas with a screening of that film still to come: in the mock, a showtime
+      // of that title after now.
       const film = filmId === null ? null : MOCK_FILMS.find((f) => f.id === Number(filmId));
       const showing = (cinemaId: number) =>
         showtimesForCinema(cinemaId).some(
@@ -158,8 +149,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       return HttpResponse.json(body);
     }),
 
-    /* Title contains the text, prefix matches first, as the real query orders
-       them. The mock films are in both countries, so country changes nothing. */
+    // Title contains the text, prefix matches first, as the real query orders them. Mock films
+    // are in both countries, so country changes nothing.
     http.get("/api/films/suggest", async ({ request }) => {
       await delay(LATENCY_MS);
 
@@ -175,16 +166,10 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       return HttpResponse.json(body);
     }),
 
-    /* Before the :cinemaId route below, and that is load-bearing. MSW matches
-       handlers in array order, so a parameter route declared first would match
-       /api/cinemas/nearest and try to read "nearest" as an id. Spring prefers a
-       literal path segment regardless of order, so this is a difference between
-       the two routers rather than something the contract says. */
-        /* Before the :cinemaId route below, and that is load-bearing. MSW matches
-       handlers in array order, so a parameter route declared first would match
-       /api/cinemas/nearest and try to read "nearest" as an id. Spring prefers a
-       literal path segment regardless of order, so this is a difference between
-       the two routers rather than something the contract says. */
+    // Before the :cinemaId route, which is load-bearing. MSW matches handlers in array order, so
+    // a parameter route first would read "nearest" as an id. Spring prefers literal segments, so
+    // this is a router difference.
+        // Before the :cinemaId route, same reason.
     http.get("/api/cinemas/nearest", async ({ request }) => {
       await delay(LATENCY_MS);
 
@@ -193,10 +178,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       const lon = Number(params.get("lon"));
       const rawLimit = params.get("limit");
 
-      /* Absent and unparseable are both 400 here, as they are on the server:
-         neither ever reaches the controller's own validation. Number(null) is 0,
-         which would otherwise read as a valid coordinate in the Gulf of Guinea,
-         so the presence check cannot be skipped. */
+      // Absent and unparseable are both 400, as on the server. Number(null) is 0, which would
+      // pass as a coordinate in the Gulf of Guinea, so the presence check stays.
       for (const name of ["lat", "lon"] as const) {
         const value = params.get(name);
         if (value === null) {
@@ -213,9 +196,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
         }
       }
 
-      /* 422 rather than 400 for a number that parsed but is not a coordinate,
-         matching CinemaController: the request was understood, the value is
-         wrong. */
+      // 422, not 400, for a number that parsed but is not a coordinate, matching
+      // CinemaController: understood, but wrong.
       if (lat < -90 || lat > 90) {
         return invalid(
           "/api/cinemas/nearest",
@@ -243,17 +225,9 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       );
       return HttpResponse.json(body);
     }),
-        /* Also before :cinemaId, same reason.
-
-       The validation is nearest's with metres in place of limit, which is the
-       shape CinemaController has: one requireValidPoint, then one clamped
-       integer. Clamped rather than rejected, because asking for 500km is a
-       client that does not know the cap rather than a mistake, and the honest
-       answer is as far as we will look.
-
-       The fallback is priced too. "Nothing within 10km, the closest is 34km away
-       and from 850" is the sentence this endpoint exists to let the panel say,
-       and the price is half of it. */
+        // Also before :cinemaId. Validation is nearest's with metres for limit. Clamped, not
+        // rejected, because asking for 500km is not a mistake. The fallback is priced too, since
+        // the price is half the sentence the panel says.
     http.get("/api/cinemas/within", async ({ request }) => {
       await delay(LATENCY_MS);
 
@@ -327,8 +301,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
     }),
 
     
-    /* Demo mode has no routing provider, so it answers the way the server does
-       when none is configured. The legend then shows its fallback message. */
+    // Demo mode has no routing provider, so it answers as the server does with none configured,
+    // and the legend shows its fallback.
     http.get("/api/cinemas/:cinemaId/route", async ({ params }) => {
       await delay(LATENCY_MS);
       return problemResponse(
@@ -369,10 +343,9 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
 
       const raw = new URL(request.url).searchParams.get("cinemaId");
 
-      /* The three answers the server distinguishes, in the order it reaches
-         them: no parameter is a 400 before any controller runs, an unknown
-         cinema is a 404, and a real cinema with nothing scheduled is an empty
-         list. Collapsing any two of them would make the client guess. */
+      // The three answers the server distinguishes, in its order: no parameter is a 400, an
+      // unknown cinema a 404, a real cinema with nothing scheduled an empty list. Collapsing any
+      // two would make the client guess.
       if (raw === null) {
         return badRequest(
           "/api/showtimes",
@@ -393,8 +366,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
         return notFound("/api/showtimes", `No cinema with id ${cinemaId}.`);
       }
 
-      /* Optional, like the real parameter. A value that is not a date is a 400
-         from Spring before any controller code runs. */
+      // Optional, like the real parameter. A value that is not a date is a 400 from Spring before
+      // any controller runs.
       const date = new URL(request.url).searchParams.get("date");
       if (date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return badRequest(
@@ -403,9 +376,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
         );
       }
 
-      /* Upcoming only, soonest first, as the real query is. With a date it is
-         that calendar day by the cinema's own clock, uncapped; without one it
-         is the soonest twelve. */
+      // Upcoming only, soonest first. With a date, that calendar day by the cinema's own clock,
+      // uncapped; without one, the soonest twelve.
       const now = Date.now();
       const upcoming = showtimesForCinema(cinemaId)
         .filter((showtime) => new Date(showtime.startsAt).getTime() > now)
@@ -425,7 +397,7 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
       return HttpResponse.json(body);
     }),
 
-    /* Registered before /:showtimeId, or "days" would be read as an id. */
+    // Registered before /:showtimeId, or "days" would be read as an id.
     http.get("/api/showtimes/days", async ({ request }) => {
       await delay(LATENCY_MS);
 
@@ -469,8 +441,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
         );
       }
 
-      /* No starts_at filter, matching the server: a screening stays readable
-         after it has started so a bookmarked page still renders. */
+      // No starts_at filter, as on the server: a screening stays readable after it starts, so a
+      // bookmarked page still renders.
       const body: Showtime = {
         ...showtime,
         ...fromPriceFor(showtime.id),
@@ -523,8 +495,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
            `seatIds must contain between 1 and ${MAX_SEATS_MEMBER} seats.`,
          );
        }
-       /* Rejected rather than deduped: a repeated seat is a client bug worth
-          reporting, and deduping makes "how many did you ask for" ambiguous. */
+       // Rejected, not deduped: a repeated seat is a client bug, and deduping makes the requested
+       // count ambiguous.
        if (new Set(seatIds).size !== seatIds.length) {
          return invalid("/api/holds", "seatIds must not repeat a seat.");
        }
@@ -563,8 +535,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
          seats,
          totalMinor: totalOf(seats),
          currency: showtime.currency,
-                 /* The zero bands are kept on the hold, as the server keeps them in the
-           database, and filtered out of the response. One group per tier. */
+                 // Zero bands are kept on the hold, as the server keeps them, and filtered out of
+                 // the response. One group per tier.
         pricingGroups: pricingGroupsOf(outcome.hold, outcome.seats),
          expiresAt: new Date(outcome.hold.expiresAt).toISOString(),
          ttlSeconds: HOLD_TTL_SECONDS,
@@ -602,8 +574,8 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
          seats,
          totalMinor: totalOf(seats),
          currency: showtime.currency,
-                /* Read back unchanged, so a checkout reloaded four minutes in shows the
-           same figures as the original quote. */
+                // Read back unchanged, so a checkout reloaded four minutes in shows the same
+                // figures as the quote.
         pricingGroups: pricingGroupsOf(hold, positions),
          expiresAt: new Date(hold.expiresAt).toISOString(),
          ttlSeconds: remainingSeconds(hold.expiresAt),
@@ -651,7 +623,7 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
        const holdId = payload.holdId;
        const key = request.headers.get("Idempotency-Key");
    
-       /* The hash is over the one meaningful field, same as the service. */
+       // The hash is over the one meaningful field, as in the service.
        if (key) {
          const seen = findIdempotency(key);
          if (seen) {
@@ -666,7 +638,7 @@ function heldSeats(seats: SeatPosition[], hold: HoldRecord): HeldSeat[] {
                ),
              );
            }
-           /* Replay. Re-read rather than store a body: a booking never changes. */
+           // Replay. Re-read rather than store a body, since a booking never changes.
            const existing = getBooking(seen.reference);
            if (existing) return HttpResponse.json(existing, { status: 201 });
          }

@@ -1,16 +1,13 @@
-/* Shapes defined by docs/api-contract.md. Hand-written rather than generated,
-   so the contract stays readable and any drift between client and server shows
-   up here as a type error instead of a runtime surprise. */
+// Shapes defined by docs/api-contract.md, written by hand so drift between client and server
+// shows up as a type error.
 
    export type SeatStatus = "AVAILABLE" | "HELD" | "BOOKED";
    export type HoldStatus = "ACTIVE" | "EXPIRED" | "CONVERTED";
    
-   /* One row of GET /api/showtimes/days: a calendar day at one cinema, on that
-   cinema's own wall calendar, and how many screenings it still has. date is
-   "YYYY-MM-DD" and goes straight back into listShowtimes. Days with nothing
-   left are not sent. */
-/* One row of GET /api/films/suggest. overview is the film's description, for
-   display only: nothing searches on it. */
+   // One row of GET /api/showtimes/days: a calendar day at one cinema, on its own calendar, with
+   // the screenings it still has. date is YYYY-MM-DD and goes straight back into listShowtimes.
+   // Empty days are not sent.
+// One row of GET /api/films/suggest. overview is display only: nothing searches on it.
 export interface FilmSuggestion {
   id: number;
   title: string;
@@ -26,83 +23,58 @@ export interface ShowtimeDay {
 
 export interface Showtime {
     id: number;
-        /* The cinema this screening is at, so a page reached by showtime id alone
-       can still name the building and format the time in its zone. */
+        // The cinema this screening is at, so a page reached by showtime id alone can name the
+        // building and format the time in its zone.
     cinemaId: number;
     filmTitle: string;
     posterPath: string | null;
     screenName: string;
     startsAt: string;
     runtimeMinutes: number;
-    /* The cheapest seat's listed price, before any rule. Integer minor units. */
+    // The cheapest seat's listed price before any rule, in integer minor units.
     basePriceMinor: number;
-    /* The cheapest seat actually on sale, after the rules. Show this as the
-       "from" price: a headline price nobody can buy at is misleading. */
+    // The cheapest seat actually on sale, after the rules. Show this as the from price, since a
+    // headline price nobody can buy at is misleading.
     priceMinor: number;
     currency: string;
     seatsAvailable: number;
     seatsTotal: number;
   }
 
-     /* A cinema, as GET /api/cinemas returns it. The two coordinates are what a
-      map marker needs; MapLibre takes them as [lon, lat], which is the opposite
-      order to how they are named here and on the wire. */
+     // A cinema, as GET /api/cinemas returns it. MapLibre takes the coordinates as [lon, lat],
+     // the opposite order to how they are named here.
       export interface Cinema {
         id: number;
         name: string;
         city: string;
         state: string;
-                /* GB or IN. Where the building is, which is not the same question as
-           what it charges in, even though the two agree today. V22 made it a
-           column; before that the client inferred it from the currency. */
+                // GB or IN: where the building is, not what it charges in, though the two agree
+                // today.
         country: "GB" | "IN";
         latitude: number;
         longitude: number;
-        /* ISO 4217, and the cinema's, not the customer's. Nothing in this system
-           converts between currencies, so an amount is only meaningful next to the
-           code it was priced in. */
+        // ISO 4217, and the cinema's, not the customer's. Nothing converts currencies, so an
+        // amount only means something next to its code.
         currency: string;
         screenCount: number;
       }
     
-      /* GET /api/cinemas/nearest.
-    
-         extends rather than repeating the fields. The server repeats them because a
-         Java record cannot extend another, which is a language limitation and not a
-         statement about the contract: the two responses really are the same shape
-         plus a distance. */
-            /* GET /api/cinemas/nearest, and the rows inside GET /api/cinemas/within.
-
-         extends rather than repeating the fields. The server repeats them because a
-         Java record cannot extend another, which is a language limitation and not a
-         statement about the contract: the two responses really are the same shape
-         plus a distance. */
+      // GET /api/cinemas/nearest. The cinema fields plus a distance. The server repeats the
+      // fields only because a Java record cannot extend another.
+            // GET /api/cinemas/nearest, and the rows inside GET /api/cinemas/within. The cinema
+            // fields plus a distance.
       export interface NearestCinema extends Cinema {
-        /* Whole metres, rounded server-side. Sub-metre precision on the position of
-           a building is noise. */
+        // Whole metres, rounded server-side. Sub-metre precision is noise.
         distanceMetres: number;
-        /* The cheapest seat actually on sale here inside the server's from-price
-           window, in the currency this row already names, and after the pricing
-           rules rather than before them.
-
-           Null means this cinema has no screening in that window, and that is the
-           only thing it means. Both geography endpoints price their rows, so a
-           null is never "this endpoint does not answer that". */
+        // The cheapest seat on sale inside the server's from-price window, after the rules and in
+        // this row's currency. Null only means no screening in that window.
         fromPriceMinor: number | null;
       }
 
-            /* GET /api/cinemas/within.
-
-         An object rather than the bare array /nearest returns, because there are
-         two things to say here and only one of them is a list.
-
-         radiusMetres is what the server used, not what was asked for. It clamps,
-         so a client that asked for 500km and drew a circle from its own request
-         would draw one that does not match the rows inside it.
-
-         nearestOutside is non-null only when cinemas is empty. It is what lets the
-         panel say "nothing within 10km, the closest is 34km away" instead of
-         rendering an empty radius. */
+            // GET /api/cinemas/within. An object, not an array, because there are two things to
+            // say. radiusMetres is what the server used after clamping, so a drawn circle matches
+            // the rows. nearestOutside is set only when cinemas is empty, so the panel can say
+            // how far the closest one is.
       export interface CinemasWithin {
         radiusMetres: number;
         cinemas: NearestCinema[];
@@ -110,25 +82,17 @@ export interface Showtime {
       }
 
       
-/* GET /api/cinemas/{cinemaId}/route.
-
-coordinates is longitude first, the order MapLibre wants. A 503 means no road
-route is available right now, and the straight line stays. */
+// GET /api/cinemas/{cinemaId}/route. coordinates is longitude first, as MapLibre wants. A 503
+// means no road route right now, and the straight line stays.
 export interface CinemaRoute {
   distanceMetres: number;
   durationSeconds: number;
   coordinates: [number, number][];
 }
 
-      /* GET /api/cinemas/cities.
-
-         What the globe draws below z8: one labelled pin per city rather than 976
-         cinemas. The coordinates are the mean of that city's cinemas, computed
-         server-side now. The browser used to compute that mean, which is why the
-         browser needed the whole list.
-
-         No currency and no screen count. A city is not a thing with a price or a
-         screen; its cinemas are, and they carry their own. */
+      // GET /api/cinemas/cities: one pin per city, not per cinema. Coordinates are the mean of
+      // that city's cinemas, computed on the server. No currency or screen count, since those
+      // belong to cinemas.
       export interface CinemaCity {
         country: "GB" | "IN";
         state: string;
@@ -137,13 +101,11 @@ export interface CinemaRoute {
         latitude: number;
         longitude: number;
       }
-      /* GET /api/cinemas/{cinemaId}. */
+      // GET /api/cinemas/{cinemaId}.
       export interface CinemaDetail extends Cinema {
         address: string;
-        /* An IANA zone name. Sent so a screening prints at its own cinema's local
-           time rather than the browser's: 20:00 in Jaipur is 20:00 to the people in
-           the room, and startsAt is an instant, so the client cannot work that out
-           on its own. */
+        // An IANA zone name, so a screening prints in its own cinema's local time. startsAt is an
+        // instant, so the client cannot work the zone out itself.
         timezone: string;
       }
    
@@ -155,13 +117,12 @@ export interface CinemaRoute {
     seatNumber: number;
     status: SeatStatus;
     tier: Tier;
-    /* Display label for the tier, sent by the server so the code-to-text
-       mapping lives in one place. */
+    // Display label for the tier, from the server so the code-to-text mapping lives in one place.
     tierName: string;
-    /* The listed price for this hall class and tier, before any rule. */
+    // The listed price for this hall class and tier, before any rule.
     basePriceMinor: number;
-    /* What it costs right now, after the rules. Equal to basePriceMinor when no
-       rule is firing. Not frozen: a price is only promised once a hold exists. */
+    // What it costs now, after the rules. Equals basePriceMinor when no rule fires. Not frozen: a
+    // price is only promised once a hold exists.
     priceMinor: number;
     currency: string;
   }
@@ -170,11 +131,8 @@ export interface CinemaRoute {
     showtimeId: number;
     seats: Seat[];
        
-    /* Seat numbers after which the room has a gangway, straight from
-       screen.aisle_after. The positions, not the blocks they imply: the client
-       derives those from these plus the row width it reads off the seats.
-       Empty is a room with no aisle at all, which is a real small screen and
-       not a missing value. */
+    // Seat numbers after which the room has a gangway, from screen.aisle_after. The client
+    // derives the blocks. Empty means a small screen with no aisle, not a missing value.
     aisleAfter: number[];
     priceRules: PriceRate[];
   }
@@ -190,8 +148,7 @@ export interface CinemaRoute {
     rowLabel: string;
     seatNumber: number;
     tier: Tier;
-    /* Integer minor units, frozen at claim time. This is the number that will be
-       charged, not today's price. */
+    // Integer minor units, frozen at claim time. This is what will be charged.
     priceMinor: number;
   }
   
@@ -205,34 +162,32 @@ export interface CinemaRoute {
 
 export interface PriceLine {
   code: PriceRuleCode;
-  /* Resolved copy from the server, snapshotted when the hold was taken, so an
-     old booking keeps the wording it was shown. */
+  // Resolved copy from the server, snapshotted when the hold was taken, so an old booking keeps
+  // the wording it was shown.
   label: string;
-  /* Integer basis points. 2000 is 20 percent. Divide by 100 to display. */
+  // Integer basis points: 2000 is 20 percent.
   basisPoints: number;
-  /* What that percentage came to, in minor units. Signed: the cap is negative. */
+  // What that percentage came to, in minor units. Signed: the cap is negative.
   adjustmentMinor: number;
 }
 
 export interface Pricing {
-  /* The listed price for this hall class and tier, before any rule. */
+  // The listed price for this hall class and tier, before any rule.
   baseMinor: number;
-  /* What one seat actually costs. */
+  // What one seat actually costs.
   adjustedMinor: number;
 
   
-  /* Only the rules that moved the price. Empty means the listed price stands,
-     which the UI should render as one line, not an empty panel. */
+  // Only the rules that moved the price. Empty means the listed price stands, which the UI shows
+  // as one line.
   rules: PriceLine[];
 }
 
-/* One tier on a hold, priced on its own. The rules are percentages of a base,
-   so a hold across two tiers has two bases and two sets of amounts: the same
-   basis points, different money. Within a group, baseMinor plus every rule's
-   adjustmentMinor equals adjustedMinor. */
+// One tier on a hold, priced on its own. A hold across two tiers has two bases: the same basis
+// points, different money. baseMinor plus every adjustmentMinor equals adjustedMinor.
 export interface PricingGroup extends Pricing {
   tier: Tier;
-  /* How many of the hold's seats are in this tier. */
+  // How many of the hold's seats are in this tier.
   seatCount: number;
 }
 
@@ -242,8 +197,8 @@ export interface PricingGroup extends Pricing {
   seats: HeldSeat[];
   totalMinor: number;
   currency: string;
-  /* One group per tier on the hold, cheapest first. A hold can span tiers,
-     so there is no single breakdown for the whole hold. */
+  // One group per tier on the hold, cheapest first. A hold can span tiers, so there is no single
+  // breakdown.
   pricingGroups: PricingGroup[];
   expiresAt: string;
   ttlSeconds: number;
@@ -257,13 +212,12 @@ export interface PricingGroup extends Pricing {
      rowLabel: string;
      seatNumber: number;
      tier: Tier;
-     /* What was actually charged for this seat, so a later price change never
-        rewrites a receipt. */
+     // What was actually charged for this seat, so a later price change never rewrites a receipt.
      pricePaidMinor: number;
    }
    
    export interface Booking {
-     /* Short code meant to be read aloud, not the primary key. */
+     // Short code to be read aloud, not the primary key.
      bookingReference: string;
      showtimeId: number;
      filmTitle: string;
@@ -277,26 +231,22 @@ export interface PricingGroup extends Pricing {
    
    export interface CreateHoldRequest {
      showtimeId: number;
-     /* 1 to 3 as a guest, 1 to 6 signed in, no repeats. A repeated seat is
-        rejected rather than deduped. */
+     // Capped per guest or member (see the contract), with no repeats. A repeated seat is
+     // rejected, not deduped.
      seatIds: number[];
    }
    
    export interface CreateBookingRequest {
-     /* The hold already knows its seats and showtime, so sending them again would
-        allow a combination that disagrees with the server. */
+     // The hold already knows its seats and showtime, so sending them again could disagree with
+     // the server.
      holdId: string;
-     /* Optional, and for guests: it is how a confirmation reaches someone with no
-        account. Never used to decide who a booking belongs to. A signed-in
-        booking is attributed from the session cookie instead. */
+     // For guests, who have no account: how a confirmation reaches them. Never used to decide who
+     // owns a booking, which comes from the session cookie.
      email?: string;
    }
    
-   /**
-    * One seat that could not be claimed, from the seats-unavailable 409's
-    * unavailableSeats member. Only the lost seats are listed: requested minus
-    * these is the set still wanted, which is also the retry payload.
-    */
+   // One seat that could not be claimed, from the seats-unavailable 409's unavailableSeats. Only
+   // the lost seats are listed, so requested minus these is the retry payload.
    export interface UnavailableSeat {
      seatId: number;
      rowLabel: string;
@@ -304,8 +254,8 @@ export interface PricingGroup extends Pricing {
      status: SeatStatus;
    }
    
-   /* The signed-in account, as /api/me and every auth endpoint return it. No
-      token: the session is in cookies the page cannot read. */
+   // The signed-in account, as /api/me and the auth endpoints return it. No token: the session is
+   // in cookies the page cannot read.
    export interface User {
      id: string;
      email: string;
@@ -315,8 +265,8 @@ export interface PricingGroup extends Pricing {
    
    export interface SignupRequest {
      email: string;
-     /* 8 to 72 characters. The ceiling is BCrypt's, which ignores everything past
-        72 bytes, so a longer password would have a silent dead tail. */
+     // 8 to 72 characters. BCrypt ignores everything past 72 bytes, so a longer password would
+     // have a silent dead tail.
      password: string;
      displayName: string;
    }
@@ -331,10 +281,9 @@ export interface PricingGroup extends Pricing {
   }
   
   export interface ResetPasswordRequest {
-    /* From the emailed link. The token names the account, which is why no
-       address is sent: trusting one here would let anyone with any valid token
-       reset anybody. */
+    // From the emailed link. The token names the account, so no address is sent: trusting one
+    // would let any valid token reset anybody.
     token: string;
-    /* 8 to 72 characters, same bounds as signup. */
+    // 8 to 72 characters, same as signup.
     password: string;
   }

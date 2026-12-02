@@ -30,8 +30,8 @@
   font-size: 12px;
 }
 
-/* The date strip sticks just under the site header, whose height SiteHeader
-   publishes as --header-height. */
+/* The date strip sticks under the site header, whose height SiteHeader publishes as --header-
+   height. */
 .dayBar {
   position: sticky;
   top: var(--header-height, 60px);
@@ -43,8 +43,8 @@
   border-bottom: 1px solid var(--color-n400);
 }
 
-/* Scrolls sideways on a phone rather than wrapping: days with nothing on are
-   missing, so a grid would read as a broken calendar. */
+/* Scrolls sideways on a phone instead of wrapping, since days with nothing on are missing and a
+   grid would read as a broken calendar. */
 .days {
   display: flex;
   gap: 6px;
@@ -73,8 +73,8 @@
   background: var(--color-n200);
   cursor: pointer;
 
-  /* The ticket notches. Each half of the button gets a mask with a 7px
-     transparent circle bitten out of its outer edge. */
+  /* Ticket notches: each half of the button gets a mask with a 7px transparent circle bitten from
+     its outer edge. */
   -webkit-mask:
     radial-gradient(circle 7px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat,
     radial-gradient(circle 7px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
@@ -93,8 +93,8 @@
   color: var(--color-bg);
 }
 
-/* The mask clips anything drawn outside the button, including the global
-   focus ring, so this one is drawn inside. */
+/* The mask clips everything outside the button, including the global focus ring, so this one is
+   drawn inside. */
 .day:focus-visible {
   outline: 2px solid var(--color-ink);
   outline-offset: -5px;
@@ -174,8 +174,8 @@
   list-style: none;
 }
 
-/* Cards share their whole layout; the variants change only the border and
-   whether they respond to a pointer. */
+/* Cards share their layout; variants change only the border and whether they respond to a
+   pointer. */
 .card,
 .cardLow,
 .cardGone {

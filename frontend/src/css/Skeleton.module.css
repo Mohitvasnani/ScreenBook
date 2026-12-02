@@ -1,6 +1,5 @@
-/* A loading placeholder is a shape, not a spinner. A spinner says "something is
-   happening"; a block the size of the thing being fetched says "this is what is
-   coming", and the layout does not jump when it arrives. */
+/* A placeholder is a shape, not a spinner: it shows what is coming, and the layout does not jump
+   on arrival. */
 
 .skeleton {
   display: block;
@@ -10,8 +9,7 @@
   overflow: hidden;
 }
 
-/* The sweep is the only thing that marks this as loading rather than an empty
-   box. It travels, rather than pulsing, so a column of them reads as one
+/* The sweep is what marks it as loading, not an empty box. It travels, so a column reads as one
    surface filling in. */
 .skeleton::after {
   content: "";

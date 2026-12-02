@@ -18,18 +18,10 @@ export function CheckoutScreen() {
   const holdId = String(useParams().holdId);
   const { user } = useAuth();
 
-  /* One key per set of inputs, reused for every Confirm press that sends the
-     same ones. A retry has to carry the same key as the attempt it is
-     retrying, or the server sees two unrelated requests.
-
-     Keyed on the email as well as the hold, because the server's request hash
-     covers holdId, account and email. Keep the old key after someone corrects
-     a typo and the hash no longer matches, so a legitimate second attempt
-     comes back as key reuse and the booking can never be completed. Minting a
-     new key when the inputs change is what keeps Confirm working.
-
-     A ref rather than state because it is never rendered, and read at submit
-     rather than during render so typing cannot churn it mid-flight. */
+  // One key per set of inputs, reused for every Confirm press with the same ones, so a retry
+  // carries the same key as the attempt it retries. Keyed on the email too, because the server's
+  // request hash covers holdId, account and email: after a typo fix the old key would come back
+  // as reuse. A ref, since it is never rendered.
   const keyRef = useRef<{ id: string; key: string } | null>(null);
   function keyFor(address: string): string {
     const id = `${holdId}|${address}`;
@@ -47,34 +39,26 @@ export function CheckoutScreen() {
   const holdQuery = useApi(() => api.getHold(holdId), `hold:${holdId}`);
   const hold = holdQuery.data;
 
-  /* Conditional, because the hold loads first and its showtimeId is what this
-     asks for. useApi refetches when the key changes, so the real request goes
-     out on the render after the hold arrives. */
+  // Conditional, because the hold loads first and its showtimeId is what this asks for. useApi
+  // refetches when the key changes.
   const showtimeQuery = useApi(
     () => (hold ? api.getShowtime(hold.showtimeId) : Promise.resolve(null)),
     `checkout-showtime:${hold?.showtimeId ?? "none"}`,
   );
   const showtime = showtimeQuery.data;
 
-  /* Names and plurals come from the hold, not the showtime, because a hold can
-     cover one seat or six and the copy has to read correctly either way. */
+  // Names and plurals come from the hold, since it can cover one seat or six.
   const seatList = hold ? seatNames(hold.seats) : "";
   const count = hold?.seats.length ?? 0;
   const noun = count === 1 ? "seat" : "seats";
   const verb = count === 1 ? "is" : "are";
 
-  /* Expired either because the timer ran out in front of us, or because the
-     hold was already past it when the page loaded. */
+  // Expired because the timer ran out, or because the hold was already past it on load.
   const isOver = expired || hold?.status === "EXPIRED";
 
-  /* Seats this page holds go back when it is left, so pressing back does not
-     lock you out of your own seats for five minutes. A courtesy only: the
-     server's expiry is the guarantee, which is why a refresh or a closed tab
-     needs nothing here. settled is set once the hold has an outcome of its
-     own, a booking or an explicit release.
-
-     The release waits a tick so Strict Mode's mount, unmount, mount in
-     development does not release the hold it was just given. */
+  // Seats go back when the page is left, so pressing back does not lock you out for five minutes.
+  // A courtesy: the server's expiry is the guarantee. settled means the hold has its own outcome.
+  // The release waits a tick so Strict Mode's mount, unmount, mount does not release it.
   const settledRef = useRef(false);
   const mountedRef = useRef(false);
 
@@ -93,9 +77,8 @@ export function CheckoutScreen() {
     setBusy(true);
     setProblem(null);
     try {
-      /* Nothing sent when signed in. The booking is attributed by user_id and
-         the account already holds the address, so writing a copy onto the row
-         would be a second place for it to live and go stale. */
+      // Nothing sent when signed in. The account already holds the address, and a copy on the
+      // booking would go stale.
       const address = user ? "" : email.trim().toLowerCase();
 
       const booking = await api.createBooking(
@@ -109,16 +92,14 @@ export function CheckoutScreen() {
       if (err instanceof ApiError && err.is("hold-expired")) {
         setExpired(true);
       } else if (err instanceof ApiError && err.is("idempotency-key-reused")) {
-        /* Should be unreachable, since keyFor mints a new key whenever the
-           inputs change. Named anyway: the generic message would send someone
-           into a retry loop that cannot succeed. */
+        // Should be unreachable, since keyFor mints a new key when inputs change. Named anyway,
+        // because the generic message would send someone into a retry that cannot succeed.
         setProblem("Something about this booking changed. Press Confirm again.");
       } else if (err instanceof ApiError && err.is("idempotency-key-in-progress")) {
-        /* The previous press is still being processed. Not a failure, so this
-           says so rather than suggesting something went wrong. */
+        // The previous press is still being processed. Not a failure, so it says so.
         setProblem("Still confirming. Give it a second and press Confirm again.");
             } else if (err instanceof ApiError && err.is("validation-failed")) {
-        /* The server's own sentence, for example a malformed address. */
+        // The server's own sentence, for example a malformed address.
         setProblem(err.message);
       }
       setBusy(false);
@@ -131,8 +112,7 @@ export function CheckoutScreen() {
     try {
       await api.releaseHold(holdId);
     } catch {
-      /* Releasing is a courtesy. If it fails the hold lapses on its own, so
-         there is nothing useful to tell the user. */
+      // Releasing is a courtesy. If it fails the hold lapses on its own.
     }
     router.push(hold ? `/showtimes/${hold.showtimeId}` : "/");
   }
@@ -187,10 +167,8 @@ export function CheckoutScreen() {
           </Link>
         </div>
       ) : (
-        /* Two columns on a wide screen: what you are buying on the left, what
-           you do about it on the right. Below 900px the grid is one column and
-           the source order already reads correctly, so the markup needs no
-           media query of its own. */
+        // Two columns on a wide screen: what you are buying, then what you do about it. Below
+        // 900px it is one column and the source order already reads correctly.
         <div className={styles.layout}>
           <div className={styles.order}>
             <dl className={styles.summary}>
@@ -202,9 +180,8 @@ export function CheckoutScreen() {
                 </>
               )}
 
-                            {/* One line naming the seats. The tiers and what each costs are
-                  in the breakdown below, because a hold can span tiers and
-                  naming one tier here would only be true for some of them. */}
+                            {/* One line naming the seats. Tiers and costs are in the breakdown,
+                               since a hold can span tiers. */}
               <Row
                 label={count === 1 ? "Seat" : "Seats"}
                 value={seatList}
@@ -215,9 +192,8 @@ export function CheckoutScreen() {
                 currency={hold.currency}
               />
 
-              {/* The hold's own total, not the showtime's price. The showtime
-                  carries the cheapest tier's price, so using it here
-                  undercharged every Premium and Executive seat. */}
+              {/* The hold's own total, not the showtime's price. The showtime carries the
+                 cheapest tier's price, which undercharged Premium and Executive seats. */}
               <div className={styles.total}>
                 <dt>Total</dt>
                 <dd className={`${styles.totalValue} tnum`}>
@@ -226,9 +202,8 @@ export function CheckoutScreen() {
               </div>
             </dl>
 
-            {/* The promise the freeze exists to make, placed with the money
-                rather than with the countdown, because the countdown already
-                says how long you have and this is about what you pay. */}
+            {/* The promise the price freeze makes, placed with the money rather than the
+               countdown, which already says how long you have. */}
             <p className={styles.heldPrice}>
               This price is held for you until {clockTime(hold.expiresAt)}.
                             {hold.pricingGroups.some((group) => group.rules.length > 0) &&

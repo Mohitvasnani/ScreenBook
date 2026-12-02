@@ -18,7 +18,7 @@ import type { Seat, UnavailableSeat } from "@/types/api";
 import { dayAndTime, money, seatNames } from "@/utils/format";
 import { Poster } from "@/components/Poster";
 
-/* Reading order, so the summary lists A2 before A3 however they were tapped. */
+// Reading order, so the summary lists A2 before A3 however they were tapped.
 const byPosition = (a: Seat, b: Seat) =>
   a.rowLabel.localeCompare(b.rowLabel) || a.seatNumber - b.seatNumber;
 
@@ -31,8 +31,7 @@ export function SeatSelectionScreen() {
   const [holding, setHolding] = useState(false);
   const [lost, setLost] = useState<UnavailableSeat[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
-  /* Guidance, not failure: the cap, or an explanation of why the selection
-     just restarted. Styled as a warning rather than an error. */
+  // Guidance, not failure: the cap, or why the selection restarted. Styled as a warning.
   const [note, setNote] = useState<string | null>(null);
 
   const seats = useApi(() => api.getSeatMap(showtimeId), `seats:${showtimeId}`);
@@ -42,10 +41,9 @@ export function SeatSelectionScreen() {
   );
   const showtime = showtimeQuery.data;
 
-  /* The map is the authority on what is free. Whenever it reloads, drop any
-     chosen seat that is no longer available. Without this, a seat someone else
-     took stays rendered as selected, because Seat.tsx puts selected above held
-     in its state ladder, and the user can submit a seat that has gone. */
+  // The map is the authority on what is free. On reload, drop any chosen seat that is no longer
+  // available, or a seat someone else took stays selected, because Seat.tsx ranks selected above
+  // held.
   const live = seats.data?.seats;
   useEffect(() => {
     if (!live) return;
@@ -54,13 +52,13 @@ export function SeatSelectionScreen() {
         live.filter((s) => s.status === "AVAILABLE").map((s) => s.id),
       );
       const kept = current.filter((s) => stillFree.has(s.id));
-      /* Same array back when nothing changed, or this re-renders forever. */
+      // Same array back when nothing changed, or this re-renders forever.
       return kept.length === current.length ? current : kept;
     });
   }, [live]);
 
-  /* Signing out mid-selection drops the cap from six to three, so trim from
-     the far end rather than leaving a selection the API would now refuse. */
+  // Signing out mid-selection lowers the cap from the member limit to the guest one, so trim from
+  // the far end rather than keep a selection the API would refuse.
   useEffect(() => {
     setSelected((current) =>
       current.length <= maxSeats ? current : current.slice(0, maxSeats),
@@ -76,9 +74,8 @@ export function SeatSelectionScreen() {
     setLost([]);
     setProblem(null);
 
-        /* Tapping a chosen seat takes it off. Any seat, not only the ends: seats
-       do not have to be next to each other, so removing one from the middle
-       leaves a valid selection. */
+        // Tapping a chosen seat removes it, from the middle too, since seats need not be
+        // adjacent.
     if (selectedIds.has(seat.id)) {
       setSelected(selected.filter((s) => s.id !== seat.id));
       setNote(null);
@@ -112,16 +109,15 @@ export function SeatSelectionScreen() {
       );
       router.push(`/hold/${created.holdId}`);
     } catch (err) {
-      /* Losing a seat between rendering the map and tapping Hold is ordinary,
-         not an error page. The 409 names which seats went, so those are dropped
-         from the selection and the rest are kept. */
+      // Losing a seat between rendering the map and tapping Hold is ordinary. The 409 names the
+      // lost seats, so they are dropped and the rest kept.
       if (err instanceof ApiError && err.is("seats-unavailable")) {
         const unavailable =
           (err.problem.unavailableSeats as UnavailableSeat[] | undefined) ?? [];
         const lostIds = new Set(unavailable.map((s) => s.seatId));
 
-        /* A 409 that does not name the seats should not happen against our own
-           API, but showing nothing at all is the worst possible response. */
+        // A 409 that names no seats should not happen against our API, but showing nothing is the
+        // worst response.
         if (unavailable.length === 0) {
           setProblem("Some of those seats just went. The map has been refreshed.");
         }
@@ -138,9 +134,8 @@ export function SeatSelectionScreen() {
 
   return (
     <div className={styles.page}>
-            {/* Back to the cinema you came from, not to the top of the site. The
-          showtime carries its cinemaId, which is the reason that field exists:
-          this page is reachable by URL with nothing else in it. */}
+            {/* Back to the cinema you came from. The showtime carries its cinemaId for this
+               reason, since the page is reachable by URL with nothing else. */}
       <Link
         href={showtime ? `/cinemas/${showtime.cinemaId}` : "/"}
         className={styles.back}
@@ -149,11 +144,8 @@ export function SeatSelectionScreen() {
       </Link>
 
             <div className={styles.header}>
-        {/* Rendered unconditionally, unlike the meta line below it. Poster
-            renders a placeholder for a null path, so the column holds its
-            width while the screening is still loading and the title does not
-            jump sideways when it arrives. Same job as the non-breaking space
-            in the h1. */}
+        {/* Always rendered. Poster draws a placeholder for a null path, so the column keeps its
+           width while the screening loads and the title does not jump. */}
         <div className={styles.poster}>
           <Poster
             posterPath={showtime?.posterPath ?? null}
@@ -173,8 +165,8 @@ export function SeatSelectionScreen() {
         </div>
       </div>
 
-      {/* The "from" figure above is already the adjusted one, so without this
-          a customer sees a price with no reason attached. */}
+      {/* The from figure above is already adjusted, so without this a customer sees a price with
+         no reason. */}
       {seats.data && <PriceRateNotice rules={seats.data.priceRules} />}
 
       <div className={styles.layout}>

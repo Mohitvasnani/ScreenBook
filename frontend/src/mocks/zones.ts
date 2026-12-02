@@ -1,20 +1,10 @@
-/* Timezone arithmetic for demo mode.
+// Timezone arithmetic for demo mode. The real service leaves this to Postgres (AT TIME ZONE on
+// cinema.timezone); this is the same three steps in JavaScript, and an approximation.
 
-   The real service never does this: Postgres owns it, with AT TIME ZONE
-   reading cinema.timezone as a column. This is the same three steps in
-   JavaScript, for the mock only, and it is honest about being an
-   approximation. */
-
-/* A zone's offset from UTC at a given instant, in milliseconds.
-
-   Intl is the only thing in the browser that knows a zone's rules, and it will
-   only tell you by formatting. So this formats the instant in the zone, reads
-   the wall clock back out, and treats that reading as if it were UTC: the
-   difference is the offset. Positive for Asia/Kolkata, zero or an hour for
-   Europe/London depending on the date.
-
-   hourCycle h23 rather than hour12 false, because the latter prints midnight
-   as 24 in some engines and the arithmetic would silently land a day out. */
+// A zone's offset from UTC at an instant, in milliseconds. Intl only reveals zone rules by
+// formatting, so format the instant in the zone, read the wall clock back as if it were UTC, and
+// the difference is the offset. hourCycle h23, because hour12 false prints midnight as 24 in some
+// engines.
    function offsetMs(timeZone: string, at: Date): number {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone,
@@ -44,18 +34,10 @@
     return asIfUtc - at.getTime();
   }
   
-  /**
-   * A wall clock reading at a cinema, as a real instant.
-   *
-   * Today's date in the cinema's zone, plus dayOffset days, at the given local
-   * time. The same order as V13's SQL: find the local date, build a local
-   * timestamp on it, then interpret that in the zone.
-   *
-   * The offset is read once, at the current instant, and reused for the whole
-   * week. That is wrong for a screening on the far side of a daylight saving
-   * change by exactly one hour. Accepted here, and it is the reason the real
-   * seeder does this in Postgres instead.
-   */
+  // A wall-clock reading at a cinema, as a real instant: today's date in its zone plus dayOffset,
+  // at the given local time, in the order of V13's SQL. The offset is read once, so a screening
+  // across a daylight saving change is an hour out. Accepted here, and why the real seeder uses
+  // Postgres.
   export function localInstant(
     timeZone: string,
     dayOffset: number,
@@ -65,8 +47,8 @@
     const now = new Date();
     const offset = offsetMs(timeZone, now);
   
-    /* Shifted into the zone's wall clock, then manipulated with the UTC setters
-       so the browser's own zone never enters the arithmetic. */
+    // Shifted into the zone's wall clock and handled with the UTC setters, so the browser's own
+    // zone never enters.
     const wall = new Date(now.getTime() + offset);
     wall.setUTCDate(wall.getUTCDate() + dayOffset);
     wall.setUTCHours(hour, minute, 0, 0);
@@ -74,12 +56,8 @@
     return new Date(wall.getTime() - offset);
   }
   
-  /**
-   * The hour and the weekday an instant falls on, at a cinema.
-   *
-   * 0 is Sunday, matching Date.getUTCDay, so the weekend band in pricing.ts can
-   * keep the day numbers it already has.
-   */
+  // The hour and weekday an instant falls on at a cinema. 0 is Sunday, matching Date.getUTCDay,
+  // so pricing.ts keeps its day numbers.
   export function localHourAndDay(
     instant: Date,
     timeZone: string,
@@ -88,16 +66,9 @@
     return { hour: shifted.getUTCHours(), day: shifted.getUTCDay() };
 
   }
-    /**
-   * The calendar date an instant falls on, at a cinema, as YYYY-MM-DD.
-   *
-   * Same shape as the dates the API sends, so the release comparison in
-   * pricing.ts is a string comparison and no second Date gets parsed. ISO
-   * dates sort lexicographically, which is why "before release" can be `<`.
-   *
-   * Shift, then read the UTC getters, exactly as localHourAndDay does, so the
-   * browser's own zone never enters the arithmetic.
-   */
+    // The calendar date an instant falls on at a cinema, as YYYY-MM-DD, the same shape the API
+    // sends, so pricing's release comparison is a string comparison. Uses the UTC getters after
+    // shifting, as localHourAndDay does.
   export function localDateIso(instant: Date, timeZone: string): string {
     const shifted = new Date(instant.getTime() + offsetMs(timeZone, instant));
     return shifted.toISOString().slice(0, 10);

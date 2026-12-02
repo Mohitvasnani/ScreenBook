@@ -21,10 +21,8 @@ export function LoginScreen() {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  /* Already signed in, so there is nothing to do here. Waits for ready,
-     because before the startup check lands user is null for everyone and this
-     would bounce nobody anywhere. replace rather than push, so Back does not
-     return to a form that has already been passed. */
+  // Already signed in, so nothing to do. Waits for ready, since before the startup check user is
+  // null for everyone. replace, not push, so Back does not return to a form already passed.
   useEffect(() => {
     if (ready && user) router.replace(next);
   }, [ready, user, next, router]);
@@ -39,14 +37,11 @@ export function LoginScreen() {
     try {
       await logIn({ email, password });
       router.replace(next);
-      /* No setPending(false) on success. The navigation is what ends this
-         screen, and re-enabling the button first would let a second submit
-         through in the gap. */
+      // No setPending(false) on success. The navigation ends this screen, and re-enabling the
+      // button first would let a second submit through.
     } catch (error) {
-      /* One message for a wrong password and for an address with no account,
-         because the API deliberately answers both identically. Splitting them
-         here would undo that and hand anyone a way to test which addresses
-         are registered. */
+      // One message for a wrong password and an unknown address, because the API answers both
+      // identically. Splitting them would let anyone test which addresses are registered.
       setProblem(
         error instanceof ApiError && error.is("invalid-credentials")
           ? "That email and password do not match an account."
@@ -114,14 +109,13 @@ export function LoginScreen() {
             className={styles.input}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            /* current-password, not password: it tells a password manager to
-               fill rather than to offer a generated one. */
+            // current-password, so a password manager fills instead of offering a generated one.
             autoComplete="current-password"
             required
             disabled={pending}
           />
-          {/* No minLength here, unlike signup. A password that no longer meets
-              today's rules still has to be able to log in. */}
+          {/* No minLength, unlike signup: a password that no longer meets today's rules must
+             still log in. */}
         </div>
 
         <button type="submit" className={styles.submit} disabled={pending}>

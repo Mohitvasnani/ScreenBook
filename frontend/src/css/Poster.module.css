@@ -1,6 +1,5 @@
-/* 2:3 is TMDB's poster ratio. Set here rather than left to the image so the
-   space is reserved before the file arrives and the row does not jump, and so
-   the placeholder is the same shape as a real poster. */
+/* 2:3 is TMDB's poster ratio. Set here so space is reserved before the file arrives and the
+   placeholder matches a real poster. */
 .poster,
 .placeholder {
   aspect-ratio: 2 / 3;

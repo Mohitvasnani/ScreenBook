@@ -9,42 +9,19 @@ import { TIERS } from "@/utils/seatTiers";
 
 import { Seat } from "./Seat";
 
-/* The room is drawn from the room, not from an assumption about it. The API
-   sends screen.aisle_after, the seat numbers after which this house has a
-   gangway, and the blocks between them are worked out here. The gaps are what
-   make this read as a cinema rather than a spreadsheet, and they are the
-   landmark people navigate by, so getting them from the data matters: V18
-   holds three room shapes and this used to draw all of them as 3 | 6 | 3.
-
-   Two cross-aisles separate the tiers, and those are a different thing again.
-   Where they fall is not decided here either: the API gives every seat its
-   tier, so a cross-aisle appears wherever consecutive rows disagree. Reseating
-   a house is a migration, not a frontend change.
-
-   Two views. Fit scales the house to the container, which at 375px leaves each
-   seat about 26px: fine for finding a seat, tight for tapping six of them.
-   Zoom fixes the seat size and scrolls instead. Fit is the default because it
-   answers "where is there space" and that is the first question. */
+// The room is drawn from the data: aisle_after gives the gangways and tier changes give the
+// cross-aisles, so reseating a house is a migration, not a frontend change. Fit scales the house
+// to the container, Zoom fixes seat size and scrolls. Fit is the default.
 
 type View = "fit" | "zoom";
 
-/* Where the scroller sits, as fractions of the full scrollable width. Null
-   when there is nothing to scroll, which is also when a minimap would be
-   lying about something. */
+// Scroller position as fractions of the full width. Null when nothing scrolls, since a minimap
+// would then lie.
 type Viewport = { left: number; width: number };
 
-/**
- * Seat numbers grouped into the blocks the aisles cut the row into.
- *
- * [3, 9] over a 12 wide row gives 1-3, 4-9, 10-12. [5] over 10 gives two
- * halves. An empty list gives one unbroken block, which is a small screen with
- * no gangway and is a room, not an error.
- *
- * Positions are deduplicated, sorted and clipped to inside the row before use.
- * An aisle at or past the last seat is an aisle against the wall, and the way
- * that fails is an empty trailing block rendering as a silent gap rather than
- * as anything anyone would notice, so it is discarded here instead.
- */
+// Seat numbers grouped into the blocks the aisles cut a row into: [3, 9] over 12 gives 1-3, 4-9,
+// 10-12, and no aisles gives one block. Positions are sorted, deduplicated and clipped inside the
+// row, so an aisle at the wall cannot leave an empty trailing block.
 function blocksFrom(aisleAfter: number[], width: number): number[][] {
   if (width < 1) return [];
 
@@ -69,17 +46,14 @@ export function SeatMap({
   onSelect,
 }: {
   seats: SeatType[];
-  /* The room's own aisle positions. Passed in rather than read from a constant,
-     which is the whole point of this change. */
+  // The room's own aisle positions, passed in rather than read from a constant.
   aisleAfter: number[];
-  /* A set, not an id: several seats can be selected at once, and a Set keeps
-     the per-seat lookup O(1) across 120 seats. */
+  // A Set, so the per-seat lookup is O(1) across 120 seats.
   selectedIds: ReadonlySet<number>;
   pending: boolean;
   onSelect: (seat: SeatType) => void;
 }) {
-  /* Not persisted. A returning visitor gets fit again, which is the right
-     starting point even if they zoomed last time. */
+  // Not persisted. A returning visitor gets Fit again.
   const [view, setView] = useState<View>("fit");
 
   const rows = new Map<string, SeatType[]>();
@@ -87,14 +61,11 @@ export function SeatMap({
     rows.set(seat.rowLabel, [...(rows.get(seat.rowLabel) ?? []), seat]);
   }
 
-  /* Sorted here rather than trusting the order the API happened to return in.
-     The cross-aisles depend on the rows being in sequence. */
+  // Sorted here rather than trusting API order, since cross-aisles need rows in sequence.
   const rowLabels = [...rows.keys()].sort();
 
-  /* The row width comes off the seats, which is why the API does not send it.
-     Every row of a house has the same number of seats, so the widest answers
-     for all of them, and a row with a missing seat still lands in the right
-     block because blocks are seat numbers rather than positions in an array. */
+  // Row width comes off the seats, so the API does not send it. Blocks are seat numbers, not
+  // array positions, so a row with a missing seat still lands correctly.
   const width = seats.reduce((widest, seat) => Math.max(widest, seat.seatNumber), 0);
   const blocks = blocksFrom(aisleAfter, width);
 
@@ -103,12 +74,8 @@ export function SeatMap({
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
 
-  /* Measures the scroller rather than calculating from seat counts, so the
-     minimap stays truthful whatever the CSS does to seat widths later.
-
-     Cleared whenever there is no overflow: on a wide screen zoom can fit
-     entirely, and a minimap whose viewport covers the whole width is a
-     control that does nothing. */
+  // Measures the scroller instead of calculating from seat counts, so the minimap stays right if
+  // the CSS changes. Cleared when nothing overflows.
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el || view !== "zoom") {
@@ -128,8 +95,7 @@ export function SeatMap({
     };
 
     measure();
-    /* passive: this listener never calls preventDefault, so it cannot block
-       scrolling. */
+    // passive: this listener never calls preventDefault, so it cannot block scrolling.
     el.addEventListener("scroll", measure, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -140,11 +106,8 @@ export function SeatMap({
     };
   }, [view]);
 
-  /* Centres the scroller on the point touched, so the thing under your finger
-     ends up in the middle of the map rather than at its left edge.
-
-     behavior auto, not smooth: this is direct manipulation and an animation
-     would lag behind a drag. */
+  // Centres the scroller on the touched point. behavior auto, not smooth, because an animation
+  // would lag behind a drag.
   function seek(event: React.PointerEvent<HTMLDivElement>) {
     const el = scrollerRef.current;
     if (!el) return;
@@ -154,8 +117,7 @@ export function SeatMap({
     el.scrollTo({ left: fraction * el.scrollWidth - el.clientWidth / 2 });
   }
 
-  /* Lookup by position, for arrow navigation. Built once per render rather
-     than scanning 120 seats on every key press. */
+  // Lookup by position for arrow navigation, built once per render.
   const byPosition = new Map<string, SeatType>();
   for (const seat of seats) {
     byPosition.set(`${seat.rowLabel}:${seat.seatNumber}`, seat);
@@ -163,8 +125,7 @@ export function SeatMap({
   const at = (row: string | undefined, number: number) =>
     row ? byPosition.get(`${row}:${number}`) : undefined;
 
-  /* The one seat in the tab order. Falls back to the first seat so the grid is
-     always reachable, including before anything has been focused. */
+  // The one seat in the tab order. Falls back to the first seat so the grid is always reachable.
   const tabStopId = focusedId ?? seats[0]?.id ?? null;
 
   function moveFocus(event: React.KeyboardEvent<HTMLDivElement>) {
@@ -201,8 +162,7 @@ export function SeatMap({
     }
     if (!target) return;
 
-    /* Only once a move is actually possible, so Arrow at the edge of the grid
-       still scrolls the page rather than doing nothing. */
+    // Only once a move is possible, so Arrow at the edge still scrolls the page.
     event.preventDefault();
     setFocusedId(target.id);
     gridRef.current
@@ -210,14 +170,13 @@ export function SeatMap({
       ?.focus();
   }
 
-  /* Keeps the tab stop wherever focus actually landed, including after a click
-     or a Tab from outside, so arrow keys continue from the right place. */
+  // Keeps the tab stop where focus actually landed, so arrow keys continue from the right place.
   function trackFocus(event: React.FocusEvent<HTMLDivElement>) {
     const id = (event.target as HTMLElement).dataset?.seatId;
     if (id) setFocusedId(Number(id));
   }
 
-  /* Every seat in a row shares its tier, so the first one speaks for the row. */
+  // Every seat in a row shares its tier, so the first one speaks for the row.
   const tierOfRow = (label: string): Tier | null =>
     rows.get(label)?.[0]?.tier ?? null;
 
@@ -243,8 +202,7 @@ export function SeatMap({
         />
       )}
 
-      {/* Only this scrolls. The toolbar stays put so the way back to Fit does
-          not scroll off the side with the seats. */}
+      {/* Only this scrolls, so the way back to Fit stays on screen. */}
       <div className={styles.scroller} ref={scrollerRef}>
         <div className={styles.stage}>
           <div className={styles.screenWrap} aria-hidden>
@@ -271,8 +229,8 @@ export function SeatMap({
             {rowLabels.map((rowLabel, i) => {
               const rowSeats = rows.get(rowLabel) ?? [];
               const tier = tierOfRow(rowLabel);
-              /* A cross-aisle goes wherever the tier changes, the front row
-                 included: that one labels the cheapest tier. */
+              // A cross-aisle goes wherever the tier changes, the front row included, which
+              // labels the cheapest tier.
               const tierStarts =
                 tier !== null && (i === 0 || tierOfRow(rowLabels[i - 1]) !== tier);
 
@@ -297,9 +255,8 @@ export function SeatMap({
                         <div
                           key={blockIndex}
                           className={styles.block}
-                          /* In fit, blocks grow in proportion to their seat
-                             count so every seat ends up the same width. In
-                             zoom the CSS overrides this with a fixed size. */
+                          // In fit, blocks grow with their seat count so every seat is the same
+                          // width. Zoom overrides this with a fixed size.
                           style={{ flexGrow: block.length }}
                         >
                           {block.map((number) => {
@@ -333,27 +290,9 @@ export function SeatMap({
   );
 }
 
-/**
- * The whole house at a glance, with a box around the part currently on screen.
- * Only in zoom, and only when there is actually something off screen.
- *
- * Takes the same blocks the grid below uses rather than deriving its own, so
- * the two cannot disagree about where the aisles are. That was already the
- * point of the shared constant this replaced.
- *
- * aria-hidden, deliberately. Every seat here is already a real button in the
- * grid below, announced with its row, number, tier, price and state, and the
- * grid is fully arrow-navigable. A second focusable copy of 120 seats would
- * double the tab order to duplicate navigation a keyboard user already has.
- * This is a pointer convenience, so it is hidden from assistive tech rather
- * than half-exposed to it.
- *
- * That is also why colour alone carries the state here, which the seats
- * themselves never do: at four pixels a hatch or a mark is invisible, and
- * held versus booked is not a distinction this control exists to make. It
- * answers "where is there space and where am I", and the map below answers
- * everything else.
- */
+// The whole house at a glance, with a box around what is on screen. Zoom only. It shares the
+// grid's blocks, so the aisles cannot disagree. aria-hidden on purpose: the grid's seats are
+// already buttons, so a second copy would only double the tab order.
 function Minimap({
   rowLabels,
   rows,
@@ -373,9 +312,8 @@ function Minimap({
     <div
       className={styles.minimap}
       aria-hidden
-      /* Pointer events rather than mouse, so one handler covers touch, pen and
-         mouse. Capture makes a drag keep tracking after the finger leaves the
-         minimap's own box. */
+      // Pointer events cover touch, pen and mouse. Capture keeps a drag tracking after the finger
+      // leaves the minimap.
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         onSeek(event);
@@ -416,11 +354,8 @@ function Minimap({
         })}
       </div>
 
-      {/* Positioned from the scroller's own numbers. The row labels sit
-          outside the seats in the real map and not here, so the box is off by
-          their width, around three percent of the stage. Visible to nobody,
-          and correcting it would mean the minimap duplicating the grid's
-          layout maths. */}
+      {/* Positioned from the scroller's numbers. Row labels sit outside the seats in the real
+         map, so the box is off by about three percent, which nobody sees. */}
       <div
         className={styles.miniViewport}
         style={{
@@ -432,8 +367,7 @@ function Minimap({
   );
 }
 
-/* aria-pressed rather than a radio group: these are two buttons that change
-   how the same thing is drawn, not a value being submitted. */
+// aria-pressed, not a radio group: two buttons that change how the same thing is drawn.
 function ViewButton({
   current,
   value,
@@ -457,33 +391,16 @@ function ViewButton({
     </button>
   );
 }
-/* "NORMAL · ₹200", in the cross-aisle that opens each tier.
-
-   The price is already in the payload. Seat.priceMinor is post-rules, so this
-   is what the seat costs right now, not the listed base, and no endpoint and
-   no field had to be added to show it. That is the point worth making about
-   it: a view that needed nothing from the API is a view the API was designed
-   for rather than grown into.
-
-   Not inside the seat squares. In fit view a seat is about 26px across and a
-   price in one is unreadable; in zoom view it would fit, which would mean the
-   same seat showing different information depending on how far in you are.
-
-   One figure per band is honest today, because the base price is per hall
-   class and tier while the rules are per screening, so every seat in a band
-   genuinely costs the same. The day a per-seat rule exists, one figure
-   becomes a headline price some of these seats cannot be bought at. So rather
-   than leaving a note for a future self to remember, the label checks: if the
-   seats in the band disagree it says "from" and shows the lowest, which is
-   the same thing the showtimes listing already does with its from-price. The
-   label cannot start lying, whatever the pricing rules do next. */
+// "NORMAL · ₹200" in the cross-aisle that opens each tier, from Seat.priceMinor, which is already
+// post-rules. If seats in a band ever differ, it shows "from" and the lowest, so it cannot start
+// lying. Kept out of the seat squares, where it is unreadable in fit view.
 function bandLabel(seats: SeatType[], tier: Tier): string {
   const inBand = seats.filter((seat) => seat.tier === tier);
   const first = inBand[0];
   if (!first) return TIERS[tier].label.toUpperCase();
 
-  /* tierName is the server's display label, so the code-to-text mapping lives
-     in one place. TIERS is the fallback for a seat list that has none. */
+  // tierName is the server's label, so the code-to-text mapping lives in one place. TIERS is the
+  // fallback.
   const name = (first.tierName || TIERS[tier].label).toUpperCase();
 
   const lowest = inBand.reduce(

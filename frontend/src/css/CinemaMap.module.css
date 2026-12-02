@@ -1,14 +1,11 @@
-/* Fills whatever it is placed in. The hero decides the size; this file only
-   decides what a map looks like. */
+/* Fills whatever it is placed in. The hero decides the size. */
 .map {
   width: 100%;
   height: 100%;
 }
 
-/* MapLibre's popup chrome ships light by default, which is wrong under a dark
-   theme. :global is needed because those class names are the library's, not
-   this module's, and they only exist inside .map because the popup is
-   appended into the map container. */
+/* MapLibre's popup chrome ships light, which is wrong on a dark theme. :global because those
+   class names are the library's. */
 .map :global(.maplibregl-popup-content) {
   background: var(--color-surface);
   color: var(--color-ink);
@@ -38,16 +35,14 @@
   border-left-color: var(--color-surface);
 }
 
-/* The cooperative gesture notice is the library's own overlay. Left alone it
-   is a white sheet across a dark hero. */
+/* The cooperative gesture notice is a white sheet across a dark hero unless restyled. */
 .map :global(.maplibregl-cooperative-gesture-screen) {
   background: rgba(13, 14, 18, 0.72);
   color: var(--color-ink);
   font-family: var(--font-body);
 }
 
-/* The credit stays, because the tiles require it, but it is not part of the
-   design. Dimmed until someone goes looking for it. */
+/* The credit stays because the tiles require it, but is dimmed until someone looks for it. */
 .map :global(.maplibregl-ctrl-bottom-right) {
   opacity: 0.35;
   transition: opacity 160ms ease;

@@ -1,6 +1,5 @@
-/* Shared by the account screens and by RequireAuth's waiting and demo-mode
-   states, so a guarded page looks the same before and after the guard
-   resolves. */
+/* Shared by the account screens and RequireAuth's waiting and demo states, so a guarded page
+   looks the same before and after the guard resolves. */
 
    .page {
     max-width: 640px;

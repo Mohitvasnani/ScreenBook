@@ -124,7 +124,7 @@
     }
   }
 
-/* ------------------------------------------------------- guest email field */
+/* Guest email field */
 
 .field {
   margin-top: 20px;
@@ -143,8 +143,7 @@
   color: var(--color-n700);
 }
 
-/* Says so in the label rather than only in the hint, because "do I have to
-   fill this in" is decided before anyone reads the small print. */
+/* Says so in the label, since whether it is required is decided before anyone reads the hint. */
 .optional {
   padding: 1px 7px;
   border: 1px solid var(--color-n400);
@@ -175,8 +174,7 @@
   color: var(--color-n500);
 }
 
-/* The signed-in counterpart of the field: same slot, same weight, saying why
-   there is nothing to type. */
+/* The signed-in version of the field, saying why there is nothing to type. */
 .account {
   margin-top: 20px;
   padding: 12px 14px;
@@ -191,11 +189,10 @@
   font-size: 14px;
   color: var(--color-n700);
 }
-/* ------------------------------------------------------------- desktop */
+/* Desktop */
 
-/* 900px is where 640px of summary plus a 300px action column stops being
-   cramped. Below it the grid is one column and the source order already reads
-   correctly, so there is nothing to reorder. */
+/* 900px is where a 640px summary plus a 300px action column stops being cramped. Below it the
+   grid is one column. */
    @media (min-width: 900px) {
     .page {
       max-width: 920px;
@@ -208,16 +205,15 @@
       align-items: start;
     }
   
-    /* Sticks so the confirm button and the remaining time stay in view while
-       the breakdown is being read. align-self from the grid is what makes
-       sticky work here at all. */
+    /* Sticks so the confirm button and remaining time stay in view. align-self from the grid is
+       what makes sticky work here. */
     .action {
       position: sticky;
       top: 24px;
     }
   
-    /* The buttons were full width of a 640px page, which read as stretched.
-       Full width of a 300px column reads as deliberate. */
+    /* Full-width buttons in a 300px column read as deliberate, where they looked stretched on a
+       640px page. */
     .confirm,
     .release,
     .primary {

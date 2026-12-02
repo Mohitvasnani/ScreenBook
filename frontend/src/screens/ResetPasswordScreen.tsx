@@ -13,8 +13,7 @@ export function ResetPasswordScreen() {
   const router = useRouter();
   const params = useSearchParams();
 
-  /* Captured once, on mount, because the effect below removes it from the URL
-     and a later read would find nothing. */
+  // Captured once on mount, since the effect below removes it from the URL.
   const [token] = useState(() => params.get("token") ?? "");
 
   const [password, setPassword] = useState("");
@@ -22,13 +21,9 @@ export function ResetPasswordScreen() {
   const [done, setDone] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  /* Strips the token from the address bar as soon as it is in hand. A reset
-     token is a credential, and leaving it in the URL leaves it in history, in
-     any referrer this page sends, and in whatever the browser syncs. Replace
-     rather than push so Back does not restore it.
-
-     Terminates on its own: once replaced, params.get returns null and the
-     condition is false on the re-run. */
+  // Strips the token from the address bar once read. A reset token is a credential, and in the
+  // URL it reaches history, referrers and browser sync. Replace, not push, so Back does not
+  // restore it. It stops on its own: params.get returns null on the re-run.
   useEffect(() => {
     if (params.get("token")) router.replace("/reset-password");
   }, [params, router]);
@@ -69,9 +64,8 @@ export function ResetPasswordScreen() {
     );
   }
 
-  /* No token at all, so the link was truncated by a mail client or someone
-     reached this page directly. Saying so beats an empty form that can only
-     fail. */
+  // No token: the link was truncated by a mail client or the page was reached directly. Say so
+  // rather than show a form that can only fail.
   if (!token) {
     return (
       <div className={styles.page}>
@@ -87,9 +81,9 @@ export function ResetPasswordScreen() {
     );
   }
 
-  /* Not signed in automatically, on purpose: typing the new password once more
-     is a second of friction against the chance the link was opened by the
-     wrong person on a shared machine. Every previous session is already dead. */
+  // Not signed in automatically, on purpose: retyping the password is a second of friction
+  // against the link being opened by the wrong person on a shared machine. Every earlier session
+  // is already dead.
   if (done) {
     return (
       <div className={styles.page}>
@@ -129,18 +123,16 @@ export function ResetPasswordScreen() {
             className={styles.input}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            /* new-password, so a manager offers to generate and then save one
-               rather than filling the old value. */
+            // new-password, so a manager offers to generate and save one instead of filling the
+            // old value.
             autoComplete="new-password"
             minLength={8}
             maxLength={72}
             required
             disabled={pending}
           />
-          {/* One field, not two. A typo here is recoverable by asking for
-              another link, and a confirm field is friction against a mistake
-              the flow already tolerates. Password managers fill both
-              identically anyway, so it mostly catches nothing. */}
+          {/* One field, not two. A typo is recoverable with another link, and a confirm field is
+             friction against a mistake the flow tolerates. */}
         </div>
 
         <button type="submit" className={styles.submit} disabled={pending}>

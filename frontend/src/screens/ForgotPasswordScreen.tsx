@@ -24,9 +24,8 @@ export function ForgotPasswordScreen() {
       await api.forgotPassword({ email });
       setSent(true);
     } catch {
-      /* Only a transport or validation failure reaches here. The API answers
-         202 for an unknown address and for a rate-limited one, so there is no
-         error case that means "no such account". */
+      // Only a transport or validation failure reaches here. The API answers 202 for an unknown
+      // or rate-limited address, so no error means no such account.
       setProblem("Could not send that. Try again.");
     }
     setPending(false);
@@ -48,11 +47,9 @@ export function ForgotPasswordScreen() {
     );
   }
 
-  /* The same message whether or not that address has an account. Saying "we
-     sent you an email" only when one exists would turn this screen into a way
-     to test which addresses are registered, which is the one thing the
-     endpoint is built not to reveal. The wording has to carry that honestly
-     rather than hint. */
+  // The same message whether or not the address has an account. Saying we sent an email only when
+  // one exists would let this screen test which addresses are registered, the one thing the
+  // endpoint is built not to reveal.
   if (sent) {
     return (
       <div className={styles.page}>

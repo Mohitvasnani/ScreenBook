@@ -5,15 +5,9 @@ import type { Seat as SeatType } from "@/types/api";
 import { money, seatLabel } from "@/utils/format";
 import { tierClass } from "@/utils/seatTiers";
 
-/* One seat.
-
-   Two independent axes:
-
-     tier   outline tint and silhouette (headrest, armrests)
-     state  fill, border style, opacity and mark
-
-   Keeping them separate means a tier can be added without touching any state
-   rule, and the reverse. */
+// One seat, on two independent axes: tier (outline tint and silhouette) and state (fill, border,
+// opacity and mark). Kept apart so a tier can be added without touching state rules, and the
+// reverse.
 export function Seat({
   seat,
   selected,
@@ -25,15 +19,15 @@ export function Seat({
   selected: boolean;
   pending: boolean;
   onSelect: (seat: SeatType) => void;
-  /* Roving tabindex: exactly one seat in the map is 0, the rest are -1, so the
-     grid is a single tab stop and arrow keys move within it. */
+  // Roving tabindex: exactly one seat is 0 and the rest -1, so the grid is one tab stop and
+  // arrows move within it.
   tabIndex: number;
 }) {
   const taken = seat.status === "BOOKED" || seat.status === "HELD";
   const tier = seat.tier;
 
-  /* pending is the in-flight hold. It only means anything on seats the request
-     is for, which is why it is read together with selected. */
+  // pending is the in-flight hold. It only means something on seats the request is for, so it is
+  // read with selected.
   const claiming = selected && pending;
 
   const state = claiming
@@ -46,8 +40,8 @@ export function Seat({
           ? styles.held
           : styles.available;
 
-  /* Screen readers get tier, price and state in words, since the silhouette
-     and the fill carry them for everyone else. */
+  // Screen readers get tier, price and state in words, since the silhouette and fill carry them
+  // for everyone else.
   const spoken = claiming
     ? "selecting"
     : selected
@@ -64,15 +58,14 @@ export function Seat({
   return (
     <button
       type="button"
-      /* aria-disabled, not disabled. A disabled button cannot be focused, so
-         arrow navigation would skip every taken seat and a screen reader user
-         would never hear that D5 is booked. It stays reachable and announced;
-         the click is guarded below instead. */
+      // aria-disabled, not disabled: a disabled button cannot be focused, so arrow navigation
+      // would skip taken seats and a screen reader would never hear D5 is booked. The click is
+      // guarded below instead.
       aria-disabled={taken || pending}
       data-seat-id={seat.id}
       tabIndex={tabIndex}
-      /* Pointer-only affordance. Touch users get the same facts in the summary
-         panel once they tap. */
+      // Pointer-only affordance. Touch users get the same facts in the summary panel after they
+      // tap.
       title={`${label} · ${seat.tierName} · ${price}`}
       aria-label={`Seat ${label}, ${seat.tierName}, ${price}, ${spoken}`}
       aria-pressed={selected}
@@ -94,8 +87,8 @@ export function Seat({
       )}
 
       {seat.status === "HELD" && !selected && (
-        /* A bar, not a cross. Held is temporary and booked is permanent, so
-           they should not share a mark. */
+        // A bar, not a cross: held is temporary and booked is permanent, so they should not share
+        // a mark.
         <span aria-hidden className={styles.heldMark} />
       )}
 

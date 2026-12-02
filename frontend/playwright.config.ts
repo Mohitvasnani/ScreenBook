@@ -1,15 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-/* One browser test, against a real stack: Next in live mode in front of the
-   Spring API and Postgres. There is no webServer block on purpose. Starting
-   the stack is the part that varies (a local run, a deployed preview), and a
-   config that guessed would start the wrong thing quietly.
-
-   The default is the local dev port. Point it elsewhere with E2E_BASE_URL.
-
-   One worker and no retries. The test books a seat, and a retry after a
-   failure half way through would book a second one and hide the first
-   failure. */
+// One browser test against a real stack. No webServer block on purpose: starting the stack
+// varies, and a config that guessed would start the wrong thing. The default is the local dev
+// port; override with E2E_BASE_URL. One worker, no retries: a retry after a half-way failure
+// would book a second seat and hide the first failure.
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,

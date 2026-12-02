@@ -8,17 +8,14 @@ import { useAuth } from "@/components/AuthProvider";
 import styles from "@/css/SiteHeader.module.css";
 import { AUTH_ENABLED, IS_MOCK } from "@/services/apiConfig";
 
-/* Wordmark, mode badge and nav. Sticky, so the mode badge stays visible: on the
-   seat map you are making a decision about money, and whether this is a demo or
-   the real API should never be something you have to scroll up to recheck.
-
-   ModeBanner is rendered above this in app/layout.tsx rather than inside it,
-   so the banner scrolls away and only the bar stays. */
+// Wordmark, mode badge and nav. Sticky, so the demo-or-live badge stays visible while you decide
+// about money. ModeBanner sits above in app/layout.tsx, so it scrolls away and only the bar
+// stays.
 export function SiteHeader() {
   const pathname = usePathname();
   const onRace = pathname.startsWith("/race");
-  /* No point offering a way in from the way in. Without this, signing in from
-     /login would set ?next=/login and land you back on the form. */
+  // No way in from the way in: signing in from /login would set ?next=/login and land back on the
+  // form.
   const onAuthPage = pathname === "/login" || pathname === "/signup";
 
   const { user, ready, logOut } = useAuth();
@@ -27,17 +24,16 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    /* passive: true tells the browser this listener will not call
-       preventDefault, so scrolling is never blocked waiting on it. The read is
-       window.scrollY only, which costs nothing. */
+    // passive: true, since this listener never calls preventDefault and reads only
+    // window.scrollY.
     const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  /* The header's height changes when it shrinks on scroll and when it wraps on
-     a phone. Published as a CSS variable so other sticky bars can sit under it. */
+  // The header's height changes when it shrinks on scroll and wraps on a phone. Published as a
+  // CSS variable so other sticky bars can sit under it.
   const header = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -57,10 +53,8 @@ export function SiteHeader() {
     setSigningOut(true);
     try {
       await logOut();
-      /* No navigation here on purpose. Logging out of the showtimes list should
-         leave you on the showtimes list. Whether the current page is still
-         viewable is the route guard's question, not the header's, and it
-         answers it by watching the same user that just became null. */
+      // No navigation on purpose: logging out of the showtimes list leaves you there. Whether the
+      // page is still viewable is the route guard's question.
     } finally {
       setSigningOut(false);
     }
@@ -100,15 +94,12 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        {/* Nothing at all in mock mode: there is no session to be in, so a
-            Sign in link would lead to a screen explaining that it does not
-            work here. */}
+        {/* Nothing in mock mode: there is no session, so a Sign in link would lead to a screen
+           saying it does not work here. */}
         {AUTH_ENABLED && (
           <div className={styles.account}>
-            {/* Renders nothing until the startup check settles. Before it does,
-                user is null for everyone, so anything rendered here would be a
-                guess, and the guess shows "Sign in" to people who are already
-                signed in. An empty slot for one beat is the honest state. */}
+            {/* Nothing until the startup check settles. Before it, user is null for everyone,
+               and a guess would show Sign in to people already signed in. */}
             {!ready ? null : user ? (
               <>
                 <Link href="/account" className={styles.accountName}>

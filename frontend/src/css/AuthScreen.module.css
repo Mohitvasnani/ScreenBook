@@ -1,6 +1,4 @@
-/* Shared by LoginScreen and SignupScreen. One module rather than two, because
-   they are the same layout with a different number of fields, and two copies
-   would drift on the first change to either. */
+/* Shared by LoginScreen and SignupScreen: the same layout with a different number of fields. */
 
    .page {
     max-width: 420px;
@@ -52,9 +50,8 @@
     opacity: 0.55;
   }
   
-  /* Applied only after the server has rejected this field, never from the
-     browser's own :invalid, which fires while someone is still halfway through
-     typing their address and turns the form red at them as they go. */
+  /* Applied only after the server rejects the field, never from :invalid, which turns the form
+     red while someone is still typing. */
   .inputRejected {
     border-color: var(--color-critical);
   }

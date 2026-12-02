@@ -5,26 +5,19 @@ import type { CinemaRoute } from "@/types/api";
 
 type Point = { lat: number; lon: number };
 
-/* Lives as long as the tab. The server rounds the origin to about 110 m, so
-   the key rounds the same way and a repeat click costs nothing. */
+// Lives as long as the tab. The server rounds the origin to about 110 m, so the key rounds the
+// same way and a repeat click costs nothing.
 const cache = new Map<string, CinemaRoute>();
 
 function keyOf(cinemaId: number, lat: number, lon: number): string {
   return `${cinemaId}:${lat.toFixed(3)}:${lon.toFixed(3)}`;
 }
 
-/* The road route to one cinema, fetched when there is both a cinema and an
-   origin. Selecting is the request: there is no button, and a route already in
-   the cache is used straight away without a call.
-
-   attempt changes on every click, including a click on the same cinema, so a
-   failure is retried by clicking again. A failure is never cached, for the
-   reason the server never caches one: it would keep the feature broken after
-   the provider recovered.
-
-   The outcome is held together with the attempt it belongs to, the way useApi
-   holds results with their key, so moving to another cinema never briefly
-   shows the last one's failure. */
+// The road route to one cinema, fetched when there is a cinema and an origin. Selecting is the
+// request, and a cached route is used without a call. attempt changes on every click, so a
+// failure is retried by clicking again. Failures are never cached, as on the server, or the
+// feature would stay broken after the provider recovered. The outcome is held with its attempt,
+// so another cinema never shows the last one's failure.
 export function useRoadRoute(cinemaId: number | null, origin: Point | null, attempt: number) {
   const lat = origin?.lat ?? null;
   const lon = origin?.lon ?? null;

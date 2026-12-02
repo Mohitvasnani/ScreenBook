@@ -1,17 +1,10 @@
 import seatStyles from "@/css/Seat.module.css";
 import styles from "@/css/SeatLegend.module.css";
 
-/* Imports Seat.module.css on purpose: the swatches have to be the same states
-   the map draws. Copying the rules here would let the legend and the map drift
-   apart.
-
-   Each swatch is a real .seat inside a 16px box rather than a square with the
-   state class pasted on. A plain square would need its own border rules, and
-   those would fight the state's border rules depending on which stylesheet the
-   bundler happened to emit last.
-
-   Drawn in the Normal tint, because the legend is about state, not tier. Tier
-   is labelled in the cross-aisles instead. */
+// Imports Seat.module.css on purpose, so the swatches are the same states the map draws and
+// cannot drift. Each swatch is a real .seat in a 16px box, since a plain square would need its
+// own border rules that could fight the state's, depending on stylesheet order. Drawn in the
+// Normal tint, because the legend is about state, not tier.
 const ITEMS = [
   { label: "Free", state: seatStyles.available, mark: null },
   { label: "Yours", state: seatStyles.selected, mark: null },

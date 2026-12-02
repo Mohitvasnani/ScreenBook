@@ -12,8 +12,7 @@
   color: var(--color-ink);
 }
 
-/* Drawn rather than faked with a border radius, so the curve keeps its shape
-   at every width instead of flattening out. */
+/* Drawn, not faked with a border radius, so the curve keeps its shape at every width. */
 .curve {
   width: 100%;
   height: 44px;
@@ -49,7 +48,7 @@
   color: var(--color-n500);
 }
 
-/* Second label is dropped on narrow screens to buy width for the seats. */
+/* Second label dropped on narrow screens to buy width for seats. */
 .rowLabelEnd {
   display: none;
 }
@@ -71,8 +70,8 @@
   flex: 1;
 }
 
-/* Cross-aisle. The gap between tiers is the section label: a hairline either
-   side of the tier name, in that tier's tint. */
+/* Cross-aisle. The gap between tiers is the section label: a hairline either side of the tier
+   name, in its tint. */
 .crossAisle {
   display: flex;
   align-items: center;
@@ -99,7 +98,7 @@
   }
 }
 
-/* ------------------------------------------------------------ view toggle */
+/* View toggle */
 
 .toolbar {
   display: flex;
@@ -135,15 +134,13 @@
   color: var(--color-accent-deep);
 }
 
-/* --------------------------------------------------------------- the stage */
+/* The stage */
 
-/* In fit the stage is exactly the container, so nothing scrolls and overflow
-   never comes up. In zoom the stage is as wide as 12 fixed-width seats need
-   and this is what scrolls. */
+/* In fit the stage is the container, so nothing scrolls. In zoom it is as wide as 12 fixed seats
+   need, and this scrolls. */
 .scroller {
   overflow-x: auto;
-  /* Stops a horizontal swipe on the map from turning into a browser back
-     gesture or scrolling the page sideways. */
+  /* Stops a horizontal swipe turning into browser back or a sideways page scroll. */
   overscroll-behavior-x: contain;
 }
 
@@ -151,18 +148,17 @@
   width: 100%;
 }
 
-/* ---------------------------------------------------------------- zoom view */
+/* Zoom view */
 
-/* 44px is the usual minimum touch target, which is the whole reason this view
-   exists: in fit, 12 seats across a 375px screen leaves about 26px each, and
-   picking six of those in a row is fiddly. */
+/* 44px is the usual minimum touch target, which is why this view exists: in fit, 12 seats on
+   375px is about 26px each. */
 .zoom {
   --seat-size: 44px;
 }
 
 .zoom .stage {
   width: max-content;
-  /* Breathing room so the last seat is not flush against the scroll edge. */
+  /* Breathing room so the last seat is not flush with the scroll edge. */
   padding-right: 4px;
 }
 
@@ -180,11 +176,10 @@
   flex: 0 0 var(--seat-size);
 }
 
-/* ----------------------------------------------------------------- minimap */
+/* Minimap */
 
-/* Only rendered in zoom, and only when the stage actually overflows. Sits
-   under the toolbar so it appears exactly where the Zoom button was pressed,
-   which is what explains the new scrollable state. */
+/* Only in zoom, and only when the stage overflows. Sits under the toolbar, where the Zoom button
+   was pressed. */
 .minimap {
   position: relative;
   margin-bottom: 12px;
@@ -193,8 +188,7 @@
   border-radius: var(--radius);
   background: var(--color-surface);
   cursor: grab;
-  /* Without this a drag across the minimap scrolls the page instead of
-     panning the map. */
+  /* Without this a drag across the minimap scrolls the page instead of panning. */
   touch-action: none;
 }
 
@@ -228,8 +222,7 @@
   border-radius: 1px;
 }
 
-/* Tier tint, so the three bands are still readable and the minimap matches
-   the cross-aisle labels below it. */
+/* Tier tint, so the bands match the cross-aisle labels. */
 .miniFree {
   background: color-mix(in srgb, var(--mini-tint) 55%, transparent);
 }
@@ -238,8 +231,7 @@
   background: var(--seat-booked);
 }
 
-/* Same solid ivory as a selected seat, so your own seats are findable in the
-   overview by exactly the cue they use in the map. */
+/* Same ivory as a selected seat, so your seats show in the overview by the same cue. */
 .miniYours {
   background: var(--color-ink);
 }
@@ -248,8 +240,7 @@
   background: none;
 }
 
-/* The part of the map currently on screen. Accent, because it is the only
-   thing here that is about you rather than about the room. */
+/* The part of the map on screen. Accent, since it is about you, not the room. */
 .miniViewport {
   position: absolute;
   top: 3px;

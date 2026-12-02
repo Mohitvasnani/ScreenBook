@@ -1,5 +1,4 @@
-/* Moved out of SiteHeader.module.css unchanged. The banner is its own component
-   now, so its styles travel with it. */
+/* Moved out of SiteHeader.module.css unchanged: the banner is its own component. */
 
 .bannerDemo,
 .bannerLive {
@@ -7,8 +6,7 @@
   font-size: 13px;
 }
 
-/* Dashed rules on the demo banner, solid on the live one: the dashes are the
-   same "not real" signal the DEMO badge uses. */
+/* Dashed rules on the demo banner, solid on live: the same not-real signal as the DEMO badge. */
 .bannerDemo {
   background: var(--color-surface);
   border-top: 1px dashed var(--color-line-strong);

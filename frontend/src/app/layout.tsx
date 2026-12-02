@@ -7,9 +7,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import "@/css/globals.css";
 import { SiteFooter } from "@/components/SiteFooter";
 
-/* Self-hosted at build time, so no render-blocking request to Google and no
-   flash of fallback type. Each .variable is a class defining the CSS variable
-   that css/tokens.css reads, which is why all three go on <html>. */
+// Self-hosted at build time, so no render-blocking request to Google and no flash of fallback
+// type. Each .variable is a class defining the CSS variable tokens.css reads, so all three go on
+// <html>.
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
@@ -28,11 +28,9 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  /* Open Graph image URLs have to be absolute. Without metadataBase, Next
-     resolves app/opengraph-image.png against localhost and warns at build
-     time, so the card renders as a broken image anywhere it is actually
-     shared. The env var exists so a preview deploy advertises itself rather
-     than production. */
+  // Open Graph image URLs must be absolute. Without metadataBase, Next resolves them against
+  // localhost and the card breaks wherever it is shared. The env var lets a preview deploy
+  // advertise itself.
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://screenbook.vercel.app",
   ),
@@ -48,12 +46,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body>
         <MockProvider>
-          {/* Inside MockProvider, so nothing that fetches mounts before the
-              worker is intercepting. Wraps the header too, which needs to
-              know who is signed in. */}
+          {/* Inside MockProvider, so nothing that fetches mounts before the worker is
+             intercepting. Wraps the header too, which needs to know who is signed in. */}
           <AuthProvider>
-            {/* Above the sticky header, so it scrolls away. Read once, not
-                permanently occupying the viewport on a 375px screen. */}
+            {/* Above the sticky header, so it scrolls away instead of permanently taking space
+               on a 375px screen. */}
             <ModeBanner />
             <SiteHeader />
             <main>{children}</main>

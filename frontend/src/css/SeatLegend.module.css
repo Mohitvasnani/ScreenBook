@@ -16,8 +16,8 @@
   gap: 8px;
 }
 
-/* Sizes the swatch without touching any of the seat's own properties, so
-   nothing collides whichever order the two stylesheets land in. */
+/* Sizes the swatch without touching the seat's own properties, so nothing collides whichever
+   stylesheet lands last. */
 .swatchBox {
   display: block;
   flex: 0 0 auto;

@@ -8,21 +8,10 @@ import { useAuth } from "@/components/AuthProvider";
 import styles from "@/css/AccountScreen.module.css";
 import { AUTH_ENABLED } from "@/services/apiConfig";
 
-/**
- * Wraps a screen that has nothing to show a guest.
- *
- * A client component rather than Next middleware, and that is a real choice
- * with a cost. Middleware would run on the server and avoid the empty beat
- * below, but it can only see that a cookie exists, not that it is valid: the
- * signing secret lives in the Spring service and deliberately never reaches
- * the frontend. So middleware would gate on an unverified guess, and the API
- * would still have to reject the request properly afterwards.
- *
- * That makes this guard a UX device and nothing more. It exists so a screen
- * does not fire requests that are certain to 401, not to protect anything.
- * The protection is `requestMatchers("/api/me/**").authenticated()` on the
- * server, which is the only place it can honestly live.
- */
+// Wraps a screen that has nothing to show a guest. A client component, not Next middleware, which
+// could only see that a cookie exists, not that it is valid, since the signing secret never
+// leaves Spring. So this is a UX device: it stops requests that are certain to 401. The real
+// protection is requestMatchers("/api/me/**").authenticated() on the server.
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
   const pathname = usePathname();
@@ -30,9 +19,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!AUTH_ENABLED) return;
-    /* "Not known yet" is not "not signed in". Redirecting before the startup
-       check lands would bounce everyone, including people with a valid
-       session. */
+    // Not known yet is not signed out. Redirecting before the startup check lands would bounce
+    // everyone, including valid sessions.
     if (!ready || user) return;
 
     router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -61,8 +49,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
 
-  /* The redirect is in flight. Rendering children here would start their
-     requests as a guest and collect a 401 for each one on the way out. */
+  // The redirect is in flight. Rendering children would start requests as a guest and collect a
+  // 401 each.
   if (!user) return null;
 
   return <>{children}</>;

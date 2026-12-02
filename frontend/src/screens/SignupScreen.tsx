@@ -20,8 +20,7 @@ export function SignupScreen() {
   const [displayName, setDisplayName] = useState("");
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  /* Kept apart from the form-level message, because this one belongs beside
-     the field it is about. */
+  // Kept apart from the form-level message, since this one belongs beside its field.
   const [emailProblem, setEmailProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,15 +40,12 @@ export function SignupScreen() {
       router.replace(next);
     } catch (error) {
       if (error instanceof ApiError && error.is("email-taken")) {
-        /* Named against the field, unlike login's deliberate vagueness. A
-           signup form cannot hide this: it has to tell you the address is
-           unavailable or you can never finish. The API already answers 409 for
-           exactly this reason, so the asymmetry with login is an accepted
-           trade rather than an oversight. */
+        // Named against the field, unlike login's vagueness: signup has to say the address is
+        // unavailable or you could never finish. The API answers 409 for this reason, so the
+        // asymmetry with login is accepted.
         setEmailProblem("An account already exists for that email.");
       } else if (error instanceof ApiError && error.is("validation-failed")) {
-        /* The server names which rule failed and its wording is better than
-           anything generic this screen could substitute. */
+        // The server names which rule failed, and its wording beats anything generic here.
         setProblem(error.problem.detail ?? "Check the details and try again.");
       } else {
         setProblem("Could not create your account. Try again.");
@@ -143,8 +139,8 @@ export function SignupScreen() {
             className={styles.input}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            /* new-password, so a password manager offers to generate one
-               rather than filling an existing credential. */
+            // new-password, so a password manager offers to generate one instead of filling an
+            // existing credential.
             autoComplete="new-password"
             minLength={8}
             maxLength={72}

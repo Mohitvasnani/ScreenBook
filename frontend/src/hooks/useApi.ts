@@ -11,12 +11,9 @@ type Loaded<T> = {
   error: ApiError | Error | null;
 };
 
-/* Fetch on mount, and again when `key` changes.
-
-   The result is stored together with the key it belongs to, and "loading" means
-   what's held doesn't match what's being asked for. That avoids resetting state
-   inside the effect, which costs an extra render pass, and it means changing
-   key never briefly shows the previous screen's data. */
+// Fetch on mount and again when key changes. The result is stored with its key, and loading means
+// what is held does not match what is asked for. That avoids resetting state in the effect and
+// never shows the previous screen's data.
 export function useApi<T>(fn: () => Promise<T>, key: string) {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
   const [nonce, setNonce] = useState(0);
@@ -42,12 +39,9 @@ export function useApi<T>(fn: () => Promise<T>, key: string) {
 
   const fresh = loaded?.key === key && loaded.nonce === nonce ? loaded : null;
 
-  /* The last result for this key, whichever reload it came from. During a
-     reload `data` is null, which is right for a screen that must not show
-     stale numbers, and wrong for one that only wants to refresh in place:
-     a select that empties and refills on every reload flickers. Those read
-     `latest`. A different key never shows up here, so a showtime's seats
-     can never be shown for another showtime. */
+  // The last result for this key, from any reload. During a reload data is null, right for a
+  // screen that must not show stale numbers but wrong for a select that would flicker. Those read
+  // latest. A different key never shows up here.
   const sameKey = loaded?.key === key ? loaded : null;
 
   return {

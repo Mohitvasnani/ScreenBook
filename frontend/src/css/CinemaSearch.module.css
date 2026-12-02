@@ -1,6 +1,4 @@
-/* Sits over the globe, so everything here is translucent with a blur behind
-   it, matching the chips it replaces. A solid panel would read as a box
-   pasted onto the hero rather than part of it. */
+/* Over the globe, so translucent with a blur behind, not a solid box pasted onto the hero. */
 .holder {
   position: relative;
   align-self: stretch;
@@ -29,8 +27,7 @@
   outline-offset: 2px;
 }
 
-/* Visually hidden rather than display:none. A live region that is removed
-   from the layout is a live region a screen reader may never announce. */
+/* Visually hidden, not display:none, since a removed live region may never be announced. */
 .status {
   position: absolute;
   width: 1px;
@@ -42,8 +39,7 @@
   white-space: nowrap;
 }
 
-/* Absolute, so opening the list cannot push the rest of the panel down the
-   hero every time a letter is typed. */
+/* Absolute, so opening the list does not push the panel down on every keystroke. */
 .list {
   position: absolute;
   z-index: 2;
@@ -55,8 +51,8 @@
   list-style: none;
   border: 1px solid var(--color-n400);
   border-radius: var(--radius);
-  /* Nearly opaque here, unlike the input. Text over a moving planet is the
-     one place in this hero where legibility beats the effect. */
+  /* Nearly opaque, unlike the input: text over a moving planet is where legibility beats the
+     effect. */
   background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   backdrop-filter: blur(12px);
   box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
@@ -108,8 +104,7 @@
   }
 }
 
-/* One line, cut with an ellipsis. For a film's description, which runs to a
-   paragraph and would turn the option into a block. */
+/* One line with an ellipsis, since a film's description runs to a paragraph. */
 .clamp {
   overflow: hidden;
   text-overflow: ellipsis;

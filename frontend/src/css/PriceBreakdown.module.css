@@ -1,5 +1,4 @@
-/* Matches CheckoutScreen's .row so the breakdown reads as part of the same
-   list rather than a panel dropped into it. */
+/* Matches CheckoutScreen's .row so the breakdown reads as part of the same list. */
 
    .row {
     display: flex;
@@ -17,8 +16,8 @@
     color: var(--color-n700);
   }
   
-  /* The reason, set quieter than the label it qualifies. A customer reads the
-     rule first and the percentage second. */
+  /* The reason, quieter than the label it qualifies: customers read the rule first and the
+     percentage second. */
   .percent {
     padding: 1px 6px;
     border: 1px solid var(--color-divider);
@@ -31,8 +30,7 @@
     font-variant-numeric: tabular-nums;
   }
   
-/* The tier's name and subtotal, shown only when a hold spans tiers. The lines
-   below it add up to the figure on this row. */
+/* The tier's name and subtotal, shown only when a hold spans tiers. */
 .heading {
   composes: row;
   font-weight: 600;

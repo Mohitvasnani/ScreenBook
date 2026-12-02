@@ -1,19 +1,15 @@
-/* Built to the globe homepage board, with three deliberate departures: the
-   hero is full bleed rather than capped at the page width, it has no border
-   under it, and the canvas is inset past the crop on three sides. The board
-   is a fixed canvas and could draw a 900 by 520 picture; a live map in a box
-   that size reads as a widget sitting on the page. */
+/* Built to the globe homepage board with three departures: a full-bleed hero, no border under it,
+   and the canvas inset on three sides, so a live map does not read as a widget in a box. */
 
 .hero {
-    /* Distance from the viewport edge to the page column. Zero until the
-     viewport is wider than the column. */
+    /* Distance from the viewport edge to the page column. Zero until the viewport is wider than
+       the column. */
   --gutter: max(0px, calc((100% - var(--page-max)) / 2));
   position: relative;
   width: 100%;
   min-height: clamp(540px, 66vh, 660px);
   overflow: hidden;
 }
-
 
 .globe {
   position: absolute;
@@ -23,10 +19,8 @@
   width: min(1400px, 100vw);
 }
 
-/* What lets 48px type sit over a map and stay readable. Ends in the
-   background colour at zero alpha, not in the keyword transparent: that
-   keyword is transparent black, and interpolating to it puts a grey bruise
-   through the middle of the fade. */
+/* Lets 48px type sit over a map. Ends in the background colour at zero alpha, not transparent,
+   which is black and bruises the fade. */
 .scrim {
   position: absolute;
   left: var(--gutter);
@@ -37,8 +31,7 @@
   pointer-events: none;
 }
 
-/* The planet dissolves into the page instead of being cut off by a line. This
-   is most of the difference between a hero and a widget. */
+/* The planet dissolves into the page instead of ending at a line. */
 .fade {
   position: absolute;
   left: 0;
@@ -49,8 +42,8 @@
   pointer-events: none;
 }
 
-/* Capped at the shared page width so the eyebrow lines up with the wordmark
-   in the header, with the column of text capped much narrower inside it. */
+/* Capped at the page width so the eyebrow lines up with the header wordmark, with the text column
+   narrower inside. */
 .panel {
   position: relative;
   max-width: var(--page-max);
@@ -90,8 +83,8 @@
   color: var(--color-n700);
 }
 
-/* A segmented control: one container, two buttons, the active one inverted.
-   align-self keeps it the width of its contents inside a stretching column. */
+/* A segmented control: one container, two buttons, the active one inverted. align-self keeps it
+   content width. */
 .toggle {
   display: inline-flex;
   align-self: flex-start;
@@ -133,8 +126,7 @@
   gap: 8px;
 }
 
-/* Translucent, because these sit over a planet. A solid fill would be a row
-   of tiles pasted on top of the hero. */
+/* Translucent, since these sit over a planet. */
 .chip {
   padding: 8px 14px;
   border: 1px solid var(--color-n400);
@@ -150,8 +142,7 @@
   color: var(--color-ink);
 }
 
-/* After .chipAll in the file, so a selected All cities wins over the muted
-   rule rather than depending on the order the classes are written in JSX. */
+/* After .chipAll, so a selected All cities wins over the muted rule whatever the JSX order. */
 .chipAll {
   color: var(--color-n500);
 }
@@ -163,10 +154,7 @@
   color: var(--color-accent-deep);
 }
 
-/* A row of glass pills, matching the toggle above and the search box. These
-   were bare underlined text on the argument that the toggle and the chips
-   were the panel's controls and a third bordered thing would compete with
-   both. The chips are gone and that argument went with them. */
+/* A row of glass pills matching the toggle and search box. */
 .locate {
   display: flex;
   flex-wrap: wrap;
@@ -205,14 +193,13 @@
   cursor: default;
 }
 
-/* The icon keeps the accent, so the row still carries the colour the
-   underlined text used to, without the whole label shouting. */
+/* The icon keeps the accent so the row carries colour without the label shouting. */
 .locateIcon {
   flex: none;
   color: var(--color-accent);
 }
 
-/* Its own line below the pills. This is a sentence, not an action. */
+/* Its own line below the pills: a sentence, not an action. */
 .locateNote {
   flex-basis: 100%;
   font-size: 13px;
@@ -287,8 +274,7 @@
   color: var(--color-n700);
 }
 
-/* A city card is a button, so its browser defaults have to be undone for it to
-   sit in the same grid as the cinema cards. */
+/* A city card is a button, so its browser defaults are undone to sit in the cinema card grid. */
 .cardButton {
   width: 100%;
   font: inherit;
@@ -296,8 +282,7 @@
   cursor: pointer;
 }
 
-/* The distance is the one number on this card worth reading precisely, so it
-   gets the accent rather than the muted text colour. */
+/* The distance is the one number on the card worth reading precisely, so it gets the accent. */
 .badge {
   padding: 2px 8px;
   border: 1px solid var(--color-accent);
@@ -329,12 +314,9 @@
   }
 }
 
-
-/* Under 860px the planet stops being a backdrop. There is no empty half of
-   the screen for it to bleed into, so it becomes a block between the heading
-   and the controls. display: contents lifts the panel's children into the
-   hero's column, and order puts the heading ahead of the globe without
-   touching the markup. */
+/* Under 860px the planet stops being a backdrop and becomes a block between heading and controls.
+   display: contents lifts the panel's children into the hero column, and order puts the heading
+   first. */
 @media (max-width: 860px) {
   .hero {
     display: flex;
@@ -396,9 +378,7 @@
   }
 }
 
-
-/* Only appears when the page is showing both countries at once. Sits above a
-   run of city sections rather than inside one. */
+/* Only when both countries show. Sits above a run of city sections. */
 .countryTitle {
   margin: 48px 0 8px;
   font-size: 15px;
@@ -408,9 +388,8 @@
   color: var(--color-accent);
 }
 
-/* The film filter chip: what is being filtered by, in words, with the film's
-   description underneath and the way out. Clamped to three lines so a long
-   description cannot push the rest of the panel off the screen. */
+/* The film filter chip: the film, its description and the way out. Clamped to three lines so a
+   long description cannot push the panel off screen. */
 .filmNote {
   display: flex;
   flex-direction: column;

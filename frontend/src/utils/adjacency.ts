@@ -1,12 +1,9 @@
-/* One row, no gaps. The same rule the server enforces, written here so the UI
-   can stop you making the mistake rather than letting the API refuse you.
-
-   Aisles are ignored on purpose: seats 3 and 4 have a walking aisle between
-   them and still count as neighbours. See HoldService.requireAdjacent. */
+// Unused: wave 9A dropped the adjacency rule (HoldService.requireAdjacent), so nothing imports
+// this. Delete it in the dead-code commit.
 
 import type { Seat } from "@/types/api";
 
-/** Can this seat join the current run without breaking it? */
+// Can this seat join the current run without breaking it?
 export function extendsRun(selected: Seat[], seat: Seat): boolean {
   if (selected.length === 0) return true;
 
@@ -17,12 +14,12 @@ export function extendsRun(selected: Seat[], seat: Seat): boolean {
   const lowest = Math.min(...numbers);
   const highest = Math.max(...numbers);
 
-  /* Only the two ends extend a run. Anything inside it is already selected,
-     and anything further out would leave a gap. */
+  // Only the two ends extend a run. Anything inside is already selected and anything further out
+  // would leave a gap.
   return seat.seatNumber === lowest - 1 || seat.seatNumber === highest + 1;
 }
 
-/** Removing this seat has to leave what remains contiguous, so: the ends only. */
+// Removing this seat has to leave what remains contiguous, so: the ends only.
 export function isRunEnd(selected: Seat[], seat: Seat): boolean {
   if (selected.length <= 1) return true;
 

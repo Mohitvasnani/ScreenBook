@@ -1,21 +1,21 @@
-/* RFC 9457 problem details. Every failure from the API arrives in this shape,
-   so components branch on a stable identifier instead of matching on prose. */
+// RFC 9457 problem details. Every API failure arrives in this shape, so components branch on a
+// stable identifier, not prose.
 
    export const PROBLEM_BASE = "https://screenbook.dev/problems";
 
    export interface ProblemDetail {
-     /* URI naming the problem kind, e.g. ".../problems/seats-unavailable" */
+     // URI naming the problem kind, e.g. .../problems/seats-unavailable
      type: string;
      title: string;
      status: number;
      detail?: string;
      instance?: string;
-     /* Problems may carry extra members, such as seatId on seats unavailable. */
+     // Problems may carry extra members, such as seatId on seats unavailable.
      [key: string]: unknown;
    }
    
-   /* The cases the client knows how to react to. Anything else is "unknown" and
-      gets generic handling. */
+   // The cases the client knows how to react to. Anything else is unknown and gets generic
+   // handling.
       export type ProblemSlug =
      | "seats-unavailable"
      | "hold-expired"
@@ -42,13 +42,12 @@
        this.problem = problem;
      }
    
-     /* Last segment of the type URI. The full URI can change host without the
-        meaning changing, so the slug is what's worth switching on. */
+     // Last segment of the type URI. The host can change without the meaning changing, so the
+     // slug is what to switch on.
      get slug(): ProblemSlug {
-       /* Guards the type rather than trusting it. Not everything that answers
-          a request is this API: a proxy, a CDN or a platform error page can
-          return JSON with no type at all, and a getter that throws turns a
-          readable failure into a blank screen. */
+       // Guards the type instead of trusting it. A proxy, CDN or platform error page can return
+       // JSON with no type, and a getter that throws would turn a readable failure into a blank
+       // screen.
        const type = typeof this.problem.type === "string" ? this.problem.type : "";
        const segment = type.split("/").pop() ?? "";
        switch (segment) {

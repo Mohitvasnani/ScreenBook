@@ -14,16 +14,13 @@ import { clockTime, seatLabel } from "@/utils/format";
 
 type Attempt = LaneResult & { holdId?: string };
 
-/* Any point will do. The page needs one cinema and does not care which, so it
-   asks for the single nearest to here instead of downloading every cinema to
-   take the first. */
+// Any point will do. The page needs one cinema, so it asks for the single nearest instead of
+// downloading every cinema.
 const RACE_ORIGIN = { lat: 53.4084, lon: -2.9916 };
 
 export function RaceScreen() {
-    /* This page is about one seat at one screening, so which building it is in
-     proves nothing either way. It takes the first cinema rather than adding a
-     third select: the showtime and seat pickers are the controls that matter
-     here, and a cinema picker would just be more to read. */
+    // This page is about one seat at one screening, so which building it is in proves nothing. It
+    // takes the first cinema rather than add a third select.
      const cinemas = useApi(
        () => api.nearestCinemas(RACE_ORIGIN.lat, RACE_ORIGIN.lon, 1),
        "race-cinemas",
@@ -42,15 +39,13 @@ export function RaceScreen() {
     () => (showtime ? api.getSeatMap(showtime.id) : Promise.resolve(null)),
     `race-seats:${showtime?.id ?? "none"}`,
   );
-  /* latest, not data: after a run the page reloads the seat map, and data is
-     null while that is in flight. Reading it here emptied the Seat select and
-     disabled Fire on every run. latest keeps the previous seats on screen until
-     the new ones land, and never carries another showtime's seats. */
+  // latest, not data: data is null while the seat map reloads after a run, which emptied the Seat
+  // select and disabled Fire. latest keeps the previous seats on screen and never carries another
+  // showtime's.
   const free: Seat[] = (seats.latest?.seats ?? []).filter((s) => s.status === "AVAILABLE");
 
-  /* Only the first load blanks the controls: three requests in a row, with
-     nothing to show until the last one lands. Once the viewer has touched the
-     showtime, or a reload is running, the controls stay where they are. */
+  // Only the first load blanks the controls, since three requests run in a row. After the viewer
+  // touches the showtime, or during a reload, they stay put.
   const loadingFirst =
     cinemas.loading ||
     (cinemaId !== undefined && showtimes.loading) ||
@@ -93,14 +88,12 @@ export function RaceScreen() {
       }
     };
 
-    /* Both start in the same tick. Awaiting the first before sending the
-       second would serialise them and prove nothing. */
+    // Both start in the same tick. Awaiting the first would serialise them and prove nothing.
     const [a, b] = await Promise.all([attempt(), attempt()]);
     setLanes([a, b]);
     setFiring(false);
 
-    /* Give the seat back so the demo can be run again, instead of locking it
-       for five minutes after a single press. */
+    // Give the seat back so the demo can run again instead of locking it for five minutes.
     for (const result of [a, b]) {
       if (result.holdId) await api.releaseHold(result.holdId).catch(() => {});
     }

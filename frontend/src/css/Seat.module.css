@@ -1,20 +1,8 @@
-/* One seat.
-
-   Two axes. Tier sets --seat-tint and the silhouette; state sets fill, border
-   style, opacity and mark. Keeping them separate is why three tiers and seven
-   states need seven rules rather than twenty-one.
-
-   The four states are deliberately four different *kinds* of thing, not four
-   colours:
-
-     free     tinted outline, no fill, no mark
-     yours    solid light fill, tick
-     held     hatched fill, dashed border, bar, slightly receded
-     booked   flat dead fill, cross, dimmed
-
-   Red and green would be the obvious choice and the wrong one: roughly one man
-   in twelve cannot separate them, and this is the screen where getting it wrong
-   means booking a seat you did not want. Every state survives greyscale. */
+/* One seat. Two axes: tier sets --seat-tint and the silhouette; state sets fill, border, opacity
+   and mark, so three tiers and seven states need seven rules, not twenty-one. The states are
+   different kinds of thing, not different colours: free is an outline, yours a solid fill with a
+   tick, held hatched with a bar, booked flat with a cross. Not red and green, since about one man
+   in twelve cannot separate them. Every state survives greyscale. */
 
 .seat {
   position: relative;
@@ -40,15 +28,13 @@
   cursor: not-allowed;
 }
 
-/* The focus ring is drawn as two shadows rather than an outline, so it clears
-   the seat's non-rectangular shape instead of boxing it. */
+/* The focus ring is two shadows, not an outline, so it clears the seat's shape. */
 .seat:focus-visible {
   outline: none;
   box-shadow:
     0 0 0 2px var(--color-bg),
     0 0 0 4px var(--color-ink);
-  /* A focused seat is being considered, so it comes forward even if its state
-     would otherwise recede. */
+  /* A focused seat is being considered, so it comes forward even if its state would recede. */
   opacity: 1;
   z-index: 1;
 }
@@ -59,7 +45,7 @@
   }
 }
 
-/* Tier: outline tint and the silhouette parts below. Never state. */
+/* Tier: outline tint and silhouette parts. Never state. */
 .normal {
   --seat-tint: var(--tier-normal);
 }
@@ -72,10 +58,9 @@
   --seat-tint: var(--tier-executive);
 }
 
-/* ------------------------------------------------------------------ states */
+/* States */
 
-/* Free: outline only. The one state with no mark, because "nothing on it" is
-   the clearest possible signal that nothing has happened to this seat. */
+/* Free: outline only, the one state with no mark. */
 .available {
   border-color: var(--seat-tint);
   color: var(--seat-tint);
@@ -87,24 +72,22 @@
   transform: translateY(-1px);
 }
 
-/* Yours: the only solid light fill on the map, so your own seats are findable
-   in one glance across 120 of them. */
+/* Yours: the only solid light fill, so your seats are findable across 120. */
 .selected {
   border-color: var(--color-ink);
   background: var(--color-ink);
   color: rgba(13, 14, 18, 0.45);
 }
 
-/* Your seat while POST /api/holds is in flight. Half-filled: committed but not
-   yet confirmed. */
+/* Your seat while POST /api/holds is in flight. Half-filled: committed, not confirmed. */
 .pending {
   border-color: var(--color-ink);
   background: color-mix(in srgb, var(--color-ink) 50%, transparent);
   color: rgba(13, 14, 18, 0.35);
 }
 
-/* Held by someone else: hatched and dashed, and receded, because it is not
-   actionable but it may come back in five minutes. */
+/* Held by someone else: hatched, dashed and receded. Not actionable, but may come back in five
+   minutes. */
 .held {
   border-style: dashed;
   border-color: var(--seat-tint);
@@ -117,8 +100,7 @@
   );
 }
 
-/* Booked: gone for good. Flat, dimmed, and the only state that drops its tier
-   tint entirely, because what tier a sold seat was is of no use to anyone. */
+/* Booked: gone for good. Flat, dimmed, and the only state that drops its tier tint. */
 .booked {
   border-color: var(--seat-booked);
   background: var(--seat-booked);
@@ -126,10 +108,9 @@
   opacity: 0.65;
 }
 
-/* ------------------------------------------------------------------- marks */
+/* Marks */
 
-/* Held. A bar rather than a cross: held is temporary, booked is permanent, and
-   two marks that look alike would collapse the distinction. */
+/* Held. A bar, not a cross, since held is temporary and booked is permanent. */
 .heldMark {
   width: 34%;
   height: 2px;
@@ -142,10 +123,9 @@
   color: var(--color-bg);
 }
 
-/* -------------------------------------------------------------- silhouette */
+/* Silhouette */
 
-/* Premium gets a headrest bar, Executive gets armrests, so tier survives
-   greyscale without reading the cross-aisle label. */
+/* Premium gets a headrest bar and Executive armrests, so tier survives greyscale. */
 .headrest {
   position: absolute;
   bottom: 12%;
@@ -175,7 +155,7 @@
   right: 10%;
 }
 
-/* Pending ring. Dashed and slow: it says "working", not "alarm". */
+/* Pending ring. Dashed and slow: it says working, not alarm. */
 .ring {
   position: absolute;
   inset: -3px;

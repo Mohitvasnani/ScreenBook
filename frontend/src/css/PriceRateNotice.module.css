@@ -20,8 +20,7 @@
     list-style: none;
   }
   
-  /* Each rule is its own chip so four of them wrap cleanly on a phone rather
-     than running into one unreadable sentence. */
+  /* Each rule is its own chip, so four wrap cleanly on a phone. */
   .rule {
     display: flex;
     align-items: baseline;

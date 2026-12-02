@@ -8,22 +8,12 @@ import { useApi } from "@/hooks/useApi";
 import { api } from "@/services/apiClient";
 import type { Cinema, CinemaCity, FilmSuggestion } from "@/types/api";
 
-/* Search over what is already here.
+// Search over what is already loaded. Cities come from /api/cinemas/cities and cinemas from the
+// loaded country, so filtering them needs no endpoint. Films are searched on the server through
+// GET /api/films/suggest, scoped by country and sent once typing pauses.
 
-   Cities and cinemas need no endpoint. The cities are 40 rows from
-   /api/cinemas/cities and the cinemas are whichever country is loaded, so a
-   filter over them is the whole feature. Films are the exception and are
-   searched on the server, because the film table is not in the browser:
-   GET /api/films/suggest, scoped by the chosen country, asked once typing has
-   paused so a word does not cost a request per letter.
-
-   This replaces the city chips. A search box that also lists the five biggest
-   cities is the same control built twice, and at 127 cinemas in London the
-   chips had stopped being a shortcut anyway. */
-
-/* Enough to choose from, few enough to read without scrolling the panel. The
-   two groups are capped separately so a city can never be pushed off the list
-   by eight cinemas that happen to match the same letters. */
+// Each group is capped separately, so a city is never pushed off the list by eight matching
+// cinemas.
 const CITY_LIMIT = 5;
 const CINEMA_LIMIT = 7;
 const FILM_LIMIT = 4;
@@ -33,9 +23,8 @@ type Result =
   | { kind: "film"; key: string; film: FilmSuggestion }
   | { kind: "cinema"; key: string; cinema: Cinema };
 
-/* Matches on a prefix first, then anywhere. Typing "liv" should offer
-   Liverpool before it offers a cinema with "Olive" in its name, and sorting
-   by where the match landed is the cheapest way to say that. */
+// Matches a prefix first, then anywhere, so "liv" offers Liverpool before a cinema with "Olive"
+// in its name.
 function rank(haystack: string, needle: string): number {
   const text = haystack.toLowerCase();
   const at = text.indexOf(needle);
@@ -54,7 +43,7 @@ export function CinemaSearch({
   cinemas: Cinema[];
   cities: CinemaCity[];
   selectedCity: string | null;
-  /* The chosen country, or null on the planet view. Scopes the film search. */
+  // The chosen country, or null for none. Scopes the film search.
   country: string | null;
   onPickCity: (city: CinemaCity) => void;
   onPickFilm: (film: FilmSuggestion) => void;
@@ -68,19 +57,16 @@ export function CinemaSearch({
 
   const needle = query.trim().toLowerCase();
 
-  /* The text the film request is made for, which trails the box by 250 ms.
-     The state is set inside the timer callback, not in the effect body, so it
-     is not a synchronous set-state in an effect. */
+  // The text the film request is for, trailing the box by 250 ms. Set inside the timer callback,
+  // not the effect body, to avoid a synchronous set-state in an effect.
   const [settled, setSettled] = useState("");
   useEffect(() => {
     const timer = setTimeout(() => setSettled(needle), 250);
     return () => clearTimeout(timer);
   }, [needle]);
 
-  /* useApi has no "do not fetch yet", so under two characters it resolves an
-     empty list. A failed film search is dropped on purpose: the cities and
-     cinemas still work, and an error row inside a search box is worse than a
-     group that is missing. */
+  // useApi has no "do not fetch yet", so under two characters it resolves an empty list. A failed
+  // film search is dropped on purpose: cities and cinemas still work.
   const filmFetch = useApi<FilmSuggestion[]>(
     () =>
       settled.length < 2
@@ -103,10 +89,8 @@ export function CinemaSearch({
         city,
       }));
 
-    /* Cinemas match on their own name only. Matching the city name here too
-       would return all 112 Hyderabad cinemas under a city row that already
-       says Hyderabad, which is the same answer twice at a hundred times the
-       length. */
+    // Cinemas match on their own name only. Matching the city name too would list every cinema in
+    // a city under a city row that already says it.
     const cinemaHits = cinemas
       .map((cinema) => ({ cinema, score: rank(cinema.name, needle) }))
       .filter(({ score }) => score >= 0)
@@ -123,9 +107,8 @@ export function CinemaSearch({
         cinema,
       }));
 
-    /* The server's answer is for the text as it was 250 ms ago, so rows that no
-       longer contain what is in the box are dropped here rather than flashing
-       up for a moment. */
+    // The server's answer is for the text as it was 250 ms ago, so rows that no longer match the
+    // box are dropped.
     const filmHits = (filmFetch.data ?? [])
       .filter((film) => film.title.toLowerCase().includes(needle))
       .slice(0, FILM_LIMIT)
@@ -134,15 +117,14 @@ export function CinemaSearch({
     return [...cityHits, ...filmHits, ...cinemaHits];
   }, [cinemas, cities, needle, filmFetch.data]);
 
-  /* The highlight goes back to the top whenever the list changes underneath
-     it, or Enter fires whichever row happens to have inherited the index. */
+  // Reset the highlight to the top whenever the list changes, or Enter takes whichever row
+  // inherited the index.
   useEffect(() => {
     setActive(0);
   }, [needle]);
 
-  /* Closing on an outside press rather than on blur. Blur fires before the
-     click that caused it has been handled, so a result would unmount under
-     the pointer and the pick would never land. */
+  // Close on an outside press, not blur. Blur fires before the click is handled, so the result
+  // would unmount under the pointer.
   useEffect(() => {
     if (!open) return;
 
@@ -157,26 +139,22 @@ export function CinemaSearch({
     setOpen(false);
 
     if (result.kind === "city") {
-      /* The query is left in the box on purpose. The city is now the heading
-         and the filter, so clearing the input would make the control forget
-         what the page is showing. */
+      // The query stays in the box on purpose: the city is now the heading and the filter, and
+      // clearing it would make the control forget what the page shows.
       setQuery(result.city.city);
       onPickCity(result.city);
       return;
     }
 
     if (result.kind === "film") {
-      /* Like a city, the film stays in the box: it is now the filter the page
-         is showing, and clearing the input would make the control forget it. */
+      // The film stays in the box too, for the same reason: it is now the filter.
       setQuery(result.film.title);
       onPickFilm(result.film);
       return;
     }
 
-    /* A cinema navigates, which is the opposite of what clicking a dot on the
-       map does. That is deliberate: the map opens a popup because a dot can
-       be hit by accident and a click that leaves the page feels like a trap.
-       A name you typed and then pressed is not an accident. */
+    // A cinema navigates, unlike a map dot, which opens a popup because a dot can be hit by
+    // accident. A name you typed and pressed is not an accident.
     router.push(`/cinemas/${result.cinema.id}`);
   }
 
@@ -206,10 +184,8 @@ export function CinemaSearch({
 
   return (
     <div className={styles.holder} ref={holder}>
-      {/* A combobox rather than an input with a list under it. The roles are
-          what tell a screen reader that typing changes the options and that
-          the highlighted row is the one Enter will take, neither of which is
-          inferable from the markup on its own. */}
+      {/* A combobox, not an input with a list under it. The roles tell a screen reader that
+         typing changes the options and which row Enter will take. */}
       <input
         type="text"
         className={styles.input}
@@ -235,8 +211,7 @@ export function CinemaSearch({
         enterKeyHint="search"
       />
 
-      {/* Always rendered, so a screen reader has something to announce into
-          rather than a region that appears and disappears. */}
+      {/* Always rendered, so a screen reader has something to announce into. */}
       <div className={styles.status} role="status" aria-live="polite">
         {needle.length >= 2 && results.length === 0
           ? "Nothing matches that."
@@ -255,8 +230,7 @@ export function CinemaSearch({
                 index === active ? `${styles.option} ${styles.optionOn}` : styles.option
               }
                             onMouseDown={(event) => {
-                /* Keeps focus in the input, so the outside-press handler does
-                   not race the pick. */
+                // Keeps focus in the input, so the outside-press handler does not race the pick.
                 event.preventDefault();
               }}
               onClick={() => choose(result)}
@@ -274,8 +248,8 @@ export function CinemaSearch({
               ) : result.kind === "film" ? (
                 <>
                   <span className={styles.name}>{result.film.title}</span>
-                  {/* The description is display only: it helps tell two films
-                      apart and nothing searches on it. One line, cut short. */}
+                  {/* Description is display only: it tells two films apart and nothing searches
+                     on it. One line, cut short. */}
                   <span className={`${styles.meta} ${styles.clamp}`}>
                     Film · {result.film.runtimeMinutes} min
                     {result.film.overview ? ` · ${result.film.overview}` : ""}

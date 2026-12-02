@@ -3,19 +3,16 @@ import type { UnavailableSeat } from "@/types/api";
 
 import { StatusPill } from "./StatusPill";
 
-/* Shown when a claim loses one or more seats. The 409 names each lost seat and
-   the state it is in now, which is what lets this say "F1 was booked, F2 is
-   held by someone else" rather than "something went wrong".
-   
-   Booked is critical, held is warning: a booked seat is gone for good, a held
-   one may come back in five minutes. Different news, different weight. */
+// Shown when a claim loses seats. The 409 names each lost seat and its state, so this can say F1
+// was booked and F2 is held by someone else. Booked is critical, held is a warning: one is gone
+// for good, the other may come back in five minutes.
 export function ConflictNotice({
   seats,
   keptCount,
 }: {
   seats: UnavailableSeat[];
-  /* How many of the chosen seats survived, so the hint can tell them whether
-     there is anything left to retry with. */
+  // How many of the chosen seats survived, so the hint can say whether anything is left to retry
+  // with.
   keptCount: number;
 }) {
   const one = seats.length === 1;

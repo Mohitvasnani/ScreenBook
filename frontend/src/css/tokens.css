@@ -1,6 +1,5 @@
-/* Design tokens for the Projector palette used in the mockups
-   (ScreenBook UI Mockups canvas, "Foundations" artboard). Colours and type are
-   defined here and nowhere else, so a palette change is a one-file change. */
+/* Design tokens for the Projector palette from the ScreenBook UI Mockups (Foundations artboard).
+   Defined here only, so a palette change is a one-file change. */
 
 :root {
   color-scheme: dark;
@@ -26,11 +25,9 @@
 
     --color-divider: color-mix(in srgb, #f2eee6 14%, transparent);
 
-  /* Semantic state, kept apart from --color-accent so that "the brand colour"
-     and "this went wrong" can never be the same decision. Each has a tint for
-     fills, because the solid colour is only ever used for text and borders at
-     these sizes. Colour never carries meaning alone: every component using
-     these pairs them with a glyph or a word. */
+  /* Semantic state, apart from --color-accent so the brand colour and this went wrong are never
+     one decision. Tints are for fills; the solid colour is for text and borders. Every use pairs
+     colour with a glyph or word. */
   --color-positive: #58c08a;
   --color-positive-tint: rgba(88, 192, 138, 0.14);
   --color-warning: #e3b341;
@@ -38,9 +35,8 @@
   --color-critical: #f2695c;
   --color-critical-tint: rgba(242, 105, 92, 0.14);
 
-  /* Seat tiers. These tint a seat's outline and label it in the cross-aisle;
-     they never carry state on their own, because colour alone cannot.
-     They also step up in lightness, so they survive greyscale. */
+  /* Seat tiers tint a seat's outline and label it in the cross-aisle. They never carry state
+     alone, and they step up in lightness to survive greyscale. */
   --tier-normal: #8c95a8;
   --tier-premium: #6cb4e4;
   --tier-executive: #e6b450;

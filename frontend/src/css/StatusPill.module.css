@@ -1,6 +1,5 @@
-/* A short, bordered label for a state: a seat status, an HTTP code, a race
-   outcome. Tinted fill plus a solid border in the same hue, so it holds up
-   against both --color-bg and --color-surface. */
+/* A short bordered label for a state: seat status, HTTP code, race outcome. Tinted fill and solid
+   border in one hue, so it holds on both --color-bg and --color-surface. */
 
 .pill {
   display: inline-flex;
@@ -15,15 +14,13 @@
   white-space: nowrap;
 }
 
-/* The glyph is the accessibility backstop. In greyscale, or for anyone who
-   cannot separate the hues, the mark still distinguishes won from lost. */
+/* The glyph is the accessibility backstop: in greyscale the mark still separates won from lost. */
 .glyph {
   font-size: 0.9em;
   line-height: 1;
 }
 
-/* Codes and references are read character by character, so they get the mono
-   face and tabular figures. */
+/* Codes are read character by character, so mono face and tabular figures. */
 .mono {
   font-family: var(--font-mono);
   letter-spacing: 0;

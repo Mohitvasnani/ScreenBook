@@ -1,16 +1,7 @@
-/* Why a hold costs what it costs.
-
-   Renders rows into the checkout's own <dl>, which is why it has no container
-   of its own: a wrapper here would nest a list inside a list for no reason.
-
-   One block per tier on the hold. The rules are percentages of a base, so a
-   hold across two tiers has two bases and two sets of amounts, and each block
-   adds up to its own subtotal. A hold in one tier is one block with no
-   heading, which is the ordinary case and reads as it always did.
-
-   Every figure is the per-seat amount times that tier's seat count, because
-   the total underneath is per hold. A breakdown whose lines do not add up to
-   the number being charged is worse than no breakdown. */
+// Why a hold costs what it costs. Renders rows into the checkout's own <dl>, so it has no
+// container of its own. One block per tier, since a hold across two tiers has two bases; a one-
+// tier hold is one block with no heading. Figures are per-seat amounts times the tier's seat
+// count, so the lines add up to the total charged.
 
 import type { PricingGroup } from "@/types/api";
 import { money } from "@/utils/format";
@@ -18,7 +9,7 @@ import { TIERS } from "@/utils/seatTiers";
 
 import styles from "@/css/PriceBreakdown.module.css";
 
-/* 2000 basis points is 20%. Signed, because the cap line is negative. */
+// 2000 basis points is 20%. Signed, because the cap line is negative.
 function percent(basisPoints: number): string {
   const sign = basisPoints > 0 ? "+" : "-";
   return `${sign}${Math.abs(basisPoints) / 100}%`;
@@ -36,7 +27,7 @@ export function PriceBreakdown({
   groups: PricingGroup[];
   currency: string;
 }) {
-  /* A heading per tier only when there is more than one. */
+  // A heading per tier only when there is more than one.
   const showHeadings = groups.length > 1;
 
   return (
@@ -66,8 +57,7 @@ function TierBlock({
 
   return (
     <>
-      {/* The tier's name and its subtotal, which is the figure the lines
-          below add up to. */}
+      {/* The tier's name and its subtotal, which the lines below add up to. */}
       {heading && (
         <div className={styles.heading}>
           <dt className={styles.label}>{TIERS[group.tier].label}</dt>
@@ -86,9 +76,8 @@ function TierBlock({
         </dd>
       </div>
 
-      {/* Only the rules that moved the price arrive here; the server filters
-          the bands that did not fire. An empty list leaves just the line
-          above, which is the ordinary case and not a missing panel. */}
+      {/* Only rules that moved the price arrive here. An empty list leaves just the line above,
+         the ordinary case, not a missing panel. */}
       {group.rules.map((rule) => (
         <div key={rule.code} className={styles.row}>
           <dt className={styles.label}>

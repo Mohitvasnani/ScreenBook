@@ -6,19 +6,11 @@ import styles from "@/css/HoldCountdown.module.css";
 import { HOLD_TTL_SECONDS } from "@/services/apiConfig";
 import { clockTime, mmss } from "@/utils/format";
 
-/* Time left on a hold.
-
-   The deadline is fixed on mount from ttlSeconds against the browser's own
-   clock, not from expiresAt, so a machine whose clock is minutes out doesn't
-   show a timer that starts at zero.
-
-   Remaining time is derived from that deadline on every tick rather than
-   decremented. A decrementing counter drifts, and browsers suspend timers in
-   background tabs, so you'd return to a timer claiming three minutes left on a
-   hold the server released long ago.
-
-   The deadline is never recalculated, so give this a `key` tied to the hold id
-   and React will remount it for a new hold. */
+// Time left on a hold. The deadline is fixed on mount from ttlSeconds on the browser's clock, not
+// from expiresAt, so a machine with a wrong clock does not show a timer starting at zero.
+// Remaining time is derived from the deadline on every tick, not decremented, since decrementing
+// drifts and background tabs suspend timers. Give it a key tied to the hold id so a new hold
+// remounts it.
 export function HoldCountdown({
   ttlSeconds,
   expiresAt,
@@ -30,8 +22,8 @@ export function HoldCountdown({
   seatName: string;
   onExpire?: () => void;
 }) {
-  /* Both read the clock once, inside a lazy initialiser. Reading it during
-     render would make the component non-idempotent, which React 19 forbids. */
+  // Both read the clock once, in a lazy initialiser. Reading it during render would make the
+  // component non-idempotent, which React 19 forbids.
   const [deadline] = useState(() => Date.now() + ttlSeconds * 1000);
   const [now, setNow] = useState(() => Date.now());
 
@@ -75,8 +67,8 @@ export function HoldCountdown({
         </p>
       </div>
 
-      {/* Urgency is carried by the icon, the bar becoming discrete ticks and
-          the wording, so it still reads without colour. */}
+      {/* Urgency is carried by the icon, the bar becoming ticks and the wording, so it reads
+         without colour. */}
       {urgent ? (
         <div aria-hidden className={styles.ticks}>
           {Array.from({ length: 12 }, (_, i) => (
