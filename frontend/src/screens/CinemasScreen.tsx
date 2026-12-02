@@ -383,7 +383,7 @@ export function CinemasScreen() {
 
             <p className={styles.subtitle}>
               {sentence
-                ? "Pick a city on the globe or browse the list below."
+                ? "Pick a city on the map or browse the list below."
                                 : `Two countries, ${totalCinemas} cinemas. Pick one to open it up.`}
             </p>
 
@@ -498,7 +498,7 @@ export function CinemasScreen() {
                     setFocus("selection");
                   }}
                 >
-                  Back to the globe
+                  Back to the whole country
                 </button>
               )}
 
@@ -550,7 +550,7 @@ export function CinemasScreen() {
             {/* The map canvas cannot be read aloud, so the same cinemas are listed below as
                links. */}
             <p className={styles.note}>
-              The globe shows a pin for every city {sentence ? `in ${sentence}` : "in both countries"}, and
+              The map shows a pin for every city {sentence ? `in ${sentence}` : "in both countries"}, and
               the cinemas appear as you zoom in. Pick a city to list its cinemas below as links.
             </p>
           </div>

@@ -19,15 +19,15 @@
   width: min(1400px, 100vw);
 }
 
-/* Lets 48px type sit over a map. Ends in the background colour at zero alpha, not transparent,
-   which is black and bruises the fade. */
+/* Lets 48px type sit over a map. Fades to the background colour at zero alpha, not transparent,
+   which is black. */
 .scrim {
   position: absolute;
   left: var(--gutter);
   top: 0;
   bottom: 0;
-  width: min(820px, 64%);
-  background: linear-gradient(90deg, var(--color-bg) 40%, rgba(13, 14, 18, 0) 100%);
+  width: min(620px, 52%);
+  background: linear-gradient(90deg, rgba(13, 14, 18, 0.82) 0%, rgba(13, 14, 18, 0) 100%);
   pointer-events: none;
 }
 

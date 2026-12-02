@@ -31,9 +31,9 @@ export const RADIUS_PITCH = 0;
 export const CITY_PITCH = 35;
 export const GROUND_PITCH = 50;
 
-// The map container is wider than what you can see, since its left is behind the panel. So the
-// left gets the most room and framed things land clear of the heading.
-export const FRAME_PADDING = { left: 380, right: 160, top: 110, bottom: 110 };
+// The map container is wider and taller than what you can see: its left is behind the panel and
+// the hero clips 90px at the top and bottom. Padding allows for that so framed things stay in view.
+export const FRAME_PADDING = { left: 380, right: 160, top: 200, bottom: 220 };
 
 // Under the breakpoint the map has a block of its own and nothing covers it. Desktop padding is
 // wider than a phone canvas, and fitBounds drops the move when padding leaves no room.

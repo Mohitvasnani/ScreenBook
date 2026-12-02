@@ -473,9 +473,10 @@ export function CinemaMap({
       style: styleUrl(MAPTILER_KEY),
       ...PLANET,
       attributionControl: { compact: true },
-      // The page scrolls past this map, so zoom needs ctrl, or two fingers on touch. Dragging
-      // still spins the planet.
-      cooperativeGestures: true,
+      // Touch keeps two-finger gestures so a swipe can still scroll the page. On desktop the wheel
+      // scrolls the page and the zoom buttons do the zooming.
+      cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
+      scrollZoom: false,
       doubleClickZoom: false,
     });
 
@@ -506,26 +507,6 @@ export function CinemaMap({
       }
 
       map.addSource("countries", { type: "vector", url: countries });
-
-      // The highlight is revealed, not drawn: everything outside the two markets is covered by a
-      // wash of the page background that fades out on the way in. The level 0 filter stops it
-      // painting states on top of the country.
-      map.addLayer({
-        id: "country-mask",
-        type: "fill",
-        source: "countries",
-        "source-layer": "administrative",
-        maxzoom: 8,
-        filter: [
-          "all",
-          ["==", ["get", "level"], 0],
-          ["match", ["get", "iso_a2"], ["GB", "IN"], false, true],
-        ],
-        paint: {
-          "fill-color": space,
-          "fill-opacity": ["interpolate", ["linear"], ["zoom"], 3.2, 0.88, 6.5, 0],
-        },
-      });
 
       map.addLayer({
         id: "country-fill",
@@ -571,7 +552,7 @@ export function CinemaMap({
         type: "background",
         paint: {
           "background-color": space,
-          "background-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 9, 0.55],
+          "background-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0, 9, 0.25],
         },
       });
     });
@@ -976,7 +957,19 @@ export function CinemaMap({
   // No key, no map: a clone without a MapTiler account still gets a working page.
   if (!MAPTILER_KEY) return null;
 
-  return <div className={styles.map} ref={holder} />;
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.map} ref={holder} />
+      <div className={styles.zoom}>
+        <button type="button" aria-label="Zoom out" onClick={() => mapRef.current?.zoomOut()}>
+          −
+        </button>
+        <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()}>
+          +
+        </button>
+      </div>
+    </div>
+  );
 }
 
 // Built as DOM, not an HTML string. Cinema names come from OpenStreetMap, so setHTML would be an
