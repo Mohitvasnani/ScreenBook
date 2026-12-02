@@ -10,13 +10,14 @@ import { TIERS } from "@/utils/seatTiers";
 import { Seat } from "./Seat";
 
 // The room is drawn from the data: aisle_after gives the gangways and tier changes give the
-// cross-aisles, so reseating a house is a migration, not a frontend change. Fit scales the house
-// to the container, Zoom fixes seat size and scrolls. Fit is the default.
+// cross-aisles, so reseating a house is a migration, not a frontend change. On a desktop the house
+// is always scaled to fit. On a phone a Fit/Zoom toggle switches to fixed-size seats that scroll
+// sideways. Fit is the default.
 
 type View = "fit" | "zoom";
 
-// Scroller position as fractions of the full width. Null when nothing scrolls, since a minimap
-// would then lie.
+// Scroller position as fractions of the full width. Null when nothing scrolls, since a scroll
+// track would then lie.
 type Viewport = { left: number; width: number };
 
 // Seat numbers grouped into the blocks the aisles cut a row into: [3, 9] over 12 gives 1-3, 4-9,
@@ -55,6 +56,7 @@ export function SeatMap({
 }) {
   // Not persisted. A returning visitor gets Fit again.
   const [view, setView] = useState<View>("fit");
+  const zoomed = view === "zoom";
 
   const rows = new Map<string, SeatType[]>();
   for (const seat of seats) {
@@ -74,11 +76,11 @@ export function SeatMap({
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const [viewport, setViewport] = useState<Viewport | null>(null);
 
-  // Measures the scroller instead of calculating from seat counts, so the minimap stays right if
+  // Measures the scroller instead of calculating from seat counts, so the scroll track stays right if
   // the CSS changes. Cleared when nothing overflows.
   useEffect(() => {
     const el = scrollerRef.current;
-    if (!el || view !== "zoom") {
+    if (!el || !zoomed) {
       setViewport(null);
       return;
     }
@@ -104,7 +106,7 @@ export function SeatMap({
       el.removeEventListener("scroll", measure);
       observer.disconnect();
     };
-  }, [view]);
+  }, [zoomed]);
 
   // Centres the scroller on the touched point. behavior auto, not smooth, because an animation
   // would lag behind a drag.
@@ -181,26 +183,16 @@ export function SeatMap({
     rows.get(label)?.[0]?.tier ?? null;
 
   return (
-    <div className={`${styles.root} ${view === "zoom" ? styles.zoom : ""}`}>
+    <div className={`${styles.root} ${zoomed ? styles.zoom : ""}`}>
+      {/* Phones only, by CSS. A desktop house already fits at a readable size. */}
       <div className={styles.toolbar} role="group" aria-label="Seat map size">
         <ViewButton current={view} value="fit" onPick={setView}>
-          Fit
+          Fit to screen
         </ViewButton>
         <ViewButton current={view} value="zoom" onPick={setView}>
-          Zoom
+          Zoom in
         </ViewButton>
       </div>
-
-      {viewport && (
-        <Minimap
-          rowLabels={rowLabels}
-          rows={rows}
-          blocks={blocks}
-          selectedIds={selectedIds}
-          viewport={viewport}
-          onSeek={seek}
-        />
-      )}
 
       {/* Only this scrolls, so the way back to Fit stays on screen. */}
       <div className={styles.scroller} ref={scrollerRef}>
@@ -286,34 +278,28 @@ export function SeatMap({
           </div>
         </div>
       </div>
+
+      {/* Like a scrollbar, under the seats: where you are in the row, and a way to drag there. */}
+      {viewport && <ScrollTrack viewport={viewport} onSeek={seek} />}
     </div>
   );
 }
 
-// The whole house at a glance, with a box around what is on screen. Zoom only. It shares the
-// grid's blocks, so the aisles cannot disagree. aria-hidden on purpose: the grid's seats are
-// already buttons, so a second copy would only double the tab order.
-function Minimap({
-  rowLabels,
-  rows,
-  blocks,
-  selectedIds,
+// A thin track with a thumb for the part of the house on screen. Zoomed only. aria-hidden on
+// purpose: the seats are already buttons, and the scroller itself scrolls by touch and keyboard.
+function ScrollTrack({
   viewport,
   onSeek,
 }: {
-  rowLabels: string[];
-  rows: Map<string, SeatType[]>;
-  blocks: number[][];
-  selectedIds: ReadonlySet<number>;
   viewport: Viewport;
   onSeek: (event: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   return (
     <div
-      className={styles.minimap}
+      className={styles.track}
       aria-hidden
       // Pointer events cover touch, pen and mouse. Capture keeps a drag tracking after the finger
-      // leaves the minimap.
+      // leaves the track.
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         onSeek(event);
@@ -322,46 +308,9 @@ function Minimap({
         if (event.buttons !== 0) onSeek(event);
       }}
     >
-      <div className={styles.miniRows}>
-        {rowLabels.map((rowLabel) => {
-          const rowSeats = rows.get(rowLabel) ?? [];
-          return (
-            <div key={rowLabel} className={styles.miniRow}>
-              {blocks.map((block, blockIndex) => (
-                <div key={blockIndex} className={styles.miniBlock}>
-                  {block.map((number) => {
-                    const seat = rowSeats.find((s) => s.seatNumber === number);
-                    if (!seat) return <span key={number} className={styles.miniGap} />;
-
-                    if (selectedIds.has(seat.id)) {
-                      return <span key={seat.id} className={styles.miniYours} />;
-                    }
-                    if (seat.status !== "AVAILABLE") {
-                      return <span key={seat.id} className={styles.miniTaken} />;
-                    }
-                    return (
-                      <span
-                        key={seat.id}
-                        className={styles.miniFree}
-                        style={{ ["--mini-tint" as string]: TIERS[seat.tier].cssVar }}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Positioned from the scroller's numbers. Row labels sit outside the seats in the real
-         map, so the box is off by about three percent, which nobody sees. */}
       <div
-        className={styles.miniViewport}
-        style={{
-          left: `${viewport.left * 100}%`,
-          width: `${viewport.width * 100}%`,
-        }}
+        className={styles.thumb}
+        style={{ left: `${viewport.left * 100}%`, width: `${viewport.width * 100}%` }}
       />
     </div>
   );
@@ -391,6 +340,7 @@ function ViewButton({
     </button>
   );
 }
+
 // "NORMAL · ₹200" in the cross-aisle that opens each tier, from Seat.priceMinor, which is already
 // post-rules. If seats in a band ever differ, it shows "from" and the lowest, so it cannot start
 // lying. Kept out of the seat squares, where it is unreadable in fit view.

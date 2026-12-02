@@ -76,28 +76,28 @@ function WakeWatcher() {
   const elapsed = Math.floor((now - startedAt) / 1000);
 
   return (
-    <div className={styles.notice} role="status" aria-live="polite">
-      <div className={styles.inner}>
-        <span aria-hidden className={styles.pulse} />
-        <p className={styles.text}>
-          <strong className={styles.lead}>Waking the API.</strong>{" "}
-          <span className={styles.rest}>
-            It runs on a free tier that sleeps when idle, so the first load can take 2 to 3
-            minutes. Usually less. Thanks for waiting.
-          </span>
+    <div className={styles.toast} role="status" aria-live="polite">
+      <span aria-hidden className={styles.pulse} />
+      <div className={styles.body}>
+        <strong className={styles.lead}>Waking the server</strong>
+        <p className={styles.rest}>
+          It runs on a free tier that sleeps when idle, so the first load can take 2 to 3
+          minutes. The page loads by itself when it is ready.
         </p>
-        <span className={`${styles.clock} tnum`}>{mmss(elapsed)}</span>
-        <button
-          type="button"
-          className={styles.retry}
-          onClick={() => {
-            setStartedAt(Date.now());
-            setPhase("waking");
-            setAttempt((a) => a + 1);
-          }}
-        >
-          Check again
-        </button>
+        <div className={styles.footer}>
+          <span className={`${styles.clock} tnum`}>{mmss(elapsed)}</span>
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={() => {
+              setStartedAt(Date.now());
+              setPhase("waking");
+              setAttempt((a) => a + 1);
+            }}
+          >
+            Check again
+          </button>
+        </div>
       </div>
     </div>
   );

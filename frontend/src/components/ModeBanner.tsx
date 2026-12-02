@@ -34,17 +34,6 @@ export function ModeBanner() {
     );
   }
 
-  return (
-    <p className={styles.bannerLive}>
-      <span className={styles.bannerInner}>
-        <span aria-hidden className={styles.liveDot} />
-        <span>
-          <strong className={styles.bannerLead}>Live API.</strong>{" "}
-          <span className={styles.bannerRest}>
-            Seats are shared with everyone else using ScreenBook right now.
-          </span>
-        </span>
-      </span>
-    </p>
-  );
+  // Live mode shows nothing here: the header badge already says LIVE.
+  return null;
 }

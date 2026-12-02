@@ -29,6 +29,39 @@
   border-color: var(--color-n500);
 }
 
+/* Phones only. Along the bottom of the globe, above the fade, so nothing sits in the middle of
+   it. */
+.zoomSlider {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .zoom {
+    display: none;
+  }
+
+  .zoomSlider {
+    position: absolute;
+    left: 50%;
+    bottom: 18%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    width: min(280px, 72%);
+    padding: 0 16px;
+    min-height: 44px;
+    border: 1px solid var(--color-divider);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-surface) 80%, transparent);
+    backdrop-filter: blur(6px);
+  }
+
+  .zoomSlider input {
+    width: 100%;
+    accent-color: var(--color-accent);
+  }
+}
+
 /* Fills whatever it is placed in. The hero decides the size. */
 .map {
   width: 100%;

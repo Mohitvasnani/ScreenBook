@@ -1,21 +1,12 @@
 /* Moved out of SiteHeader.module.css unchanged: the banner is its own component. */
 
-.bannerDemo,
-.bannerLive {
+/* Dashed rules, the same not-real signal as the DEMO badge. */
+.bannerDemo {
   padding: 10px 16px;
   font-size: 13px;
-}
-
-/* Dashed rules on the demo banner, solid on live: the same not-real signal as the DEMO badge. */
-.bannerDemo {
   background: var(--color-surface);
   border-top: 1px dashed var(--color-line-strong);
   border-bottom: 1px dashed var(--color-line-strong);
-}
-
-.bannerLive {
-  background: var(--color-bg);
-  border-bottom: 1px solid var(--color-n400);
 }
 
 .bannerInner {
@@ -33,13 +24,4 @@
 
 .bannerRest {
   color: var(--color-n700);
-}
-
-.liveDot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-ink);
-  box-shadow: 0 0 0 3px rgba(242, 238, 230, 0.18);
 }

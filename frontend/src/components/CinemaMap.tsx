@@ -5,7 +5,7 @@
 import { GeoJSONSource, LngLatBounds, MapLibreMap, Popup, setWorkerUrl } from "maplibre-gl";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import styles from "@/css/CinemaMap.module.css";
 import type { Cinema, CinemaCity } from "@/types/api";
@@ -425,6 +425,8 @@ export function CinemaMap({
   const holder = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const readyRef = useRef(false);
+  // Mirrors the map's zoom for the phone slider. Rounded, so a drag does not re-render per pixel.
+  const [zoom, setZoom] = useState(2);
   const viewRef = useRef<View>({ market, city, origin, radiusMetres, focus });
   const pickRef = useRef(onPickCity);
   const selectRef = useRef(onPickCinema);
@@ -481,6 +483,7 @@ export function CinemaMap({
     });
 
     mapRef.current = map;
+    map.on("zoom", () => setZoom(Math.round(map.getZoom() * 10) / 10));
 
     map.on("style.load", () => {
       map.setProjection({ type: "globe" });
@@ -967,6 +970,20 @@ export function CinemaMap({
         <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()}>
           +
         </button>
+      </div>
+
+      {/* Phones get a slider instead of the two buttons, which sat on top of the globe. CSS picks
+         which of the two shows. */}
+      <div className={styles.zoomSlider}>
+        <input
+          type="range"
+          aria-label="Zoom"
+          min={0.5}
+          max={14}
+          step={0.1}
+          value={Math.min(14, Math.max(0.5, zoom))}
+          onChange={(event) => mapRef.current?.setZoom(Number(event.target.value))}
+        />
       </div>
     </div>
   );

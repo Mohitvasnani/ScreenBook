@@ -177,3 +177,29 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+
+/* On a phone the wordmark, badge and sign-in share the first row and the nav takes its own row
+   below, instead of wrapping wherever it happens to fit. */
+@media (max-width: 560px) {
+  .bar {
+    gap: 8px 10px;
+    padding: 10px 16px;
+  }
+
+  .wordmark,
+  .scrolled .wordmark {
+    font-size: 26px;
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 0 100%;
+    margin-left: 0;
+    gap: 20px;
+  }
+
+  .account {
+    margin-left: auto;
+    min-width: 0;
+  }
+}
