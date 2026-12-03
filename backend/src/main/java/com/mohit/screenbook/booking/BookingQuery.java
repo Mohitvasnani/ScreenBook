@@ -15,19 +15,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * One query shape serves the 201 body, GET by reference, and the my-bookings
- * list, so none of the three can drift from the others. No @Transactional of
- * its own: it joins whatever transaction the caller is in, which matters
- * because the POST path reads back a booking it has only just inserted.
+ * One query shape for the 201 body, GET by reference and my-bookings, so they cannot drift. No
+ * @Transactional: it joins the caller's, which matters because POST reads back a row it just
+ * inserted.
  */
 @Repository
 public class BookingQuery {
 
     /**
-     * Joining booking to booking_seat fans the result out: one row per seat,
-     * with the booking's own columns repeated. That is normal for a
-     * parent-child join and it is why the rows are folded back together in
-     * Java rather than mapped one to one.
+     * Joining to booking_seat gives one row per seat with the booking's columns repeated, so rows
+     * are folded back together in Java.
      */
     private static final String SELECT = """
             SELECT b.reference         AS reference,
@@ -55,14 +52,9 @@ public class BookingQuery {
             """;
 
     /**
-     * Both user queries match user_id only, never email. booking.email is
-     * unverified: matching on it would let anyone read a stranger's history by
-     * signing up with their address.
-     *
-     * Upcoming: soonest first. starts_at > now() is the boundary HoldService uses to
-     * refuse a started screening, so upcoming and still-bookable agree.
-     * b.reference breaks ties between two bookings on one screening, which
-     * also keeps each booking's rows contiguous for the fold.
+     * Matches user_id only, never email: booking.email is unverified. starts_at > now() is the same
+     * boundary HoldService uses, so upcoming and bookable agree. b.reference breaks ties and keeps
+     * each booking's rows contiguous for the fold.
      */
     private static final String UPCOMING_BY_USER = SELECT + """
             WHERE b.user_id = :userId
@@ -70,7 +62,9 @@ public class BookingQuery {
             ORDER BY st.starts_at, b.reference, s.row_label, s.seat_number
             """;
 
-    /** Most recent first. A screening starting exactly now counts as past. */
+    /**
+     * Most recent first. A screening starting exactly now counts as past.
+     */
     private static final String PAST_BY_USER = SELECT + """
             WHERE b.user_id = :userId
               AND st.starts_at <= now()
@@ -98,9 +92,8 @@ public class BookingQuery {
 
 
     /**
-     * Where a screening is and which zone its clock is in, for anything that
-     * has to say when. starts_at is an instant; "19:30" only means something
-     * in the cinema's own zone.
+     * Where a screening is and which zone its clock is in. starts_at is an instant; "19:30" only
+     * means something in the cinema's zone.
      */
     Venue venueOf(long showtimeId) {
         return jdbc.sql("""
@@ -133,8 +126,7 @@ public class BookingQuery {
                 .query(BookingQuery::toRow)
                 .list();
 
-        /* Grouped by reference rather than by index, and into a LinkedHashMap
-           so the order from the query survives the grouping. */
+        // Grouped by reference into a LinkedHashMap, so the query's order survives.
         Map<String, List<Row>> byBooking = new LinkedHashMap<>();
         for (Row row : rows) {
             byBooking.computeIfAbsent(row.reference(), key -> new ArrayList<>()).add(row);
@@ -144,8 +136,7 @@ public class BookingQuery {
     }
 
     private static BookingResponse fold(List<Row> rows) {
-        /* Every row carries the same booking columns, so the first speaks for
-           the header. */
+        // Every row carries the same booking columns, so the first speaks for the header.
         Row head = rows.getFirst();
 
         return new BookingResponse(
@@ -179,7 +170,9 @@ public class BookingQuery {
                 rs.getInt("price_paid_minor"));
     }
 
-    /** One joined row, before the fan-out is folded back into bookings. */
+    /**
+     * One joined row, before the fold.
+     */
     private record Row(
             String reference,
             long showtimeId,

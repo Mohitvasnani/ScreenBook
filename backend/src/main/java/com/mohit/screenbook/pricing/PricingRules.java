@@ -12,23 +12,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What a seat costs, and why.
- *
- * A pure function of its arguments. No Clock, no repository, no transaction:
- * now arrives as a parameter, which is what lets this be tested with plain
- * JUnit and no Testcontainers. Every other test class in this project needs
- * Docker; these do not.
- *
- * The rules are additive. Each one contributes a percentage of the listed
- * price and they are summed, rather than multiplied, so every line of the
- * breakdown is independently true. Multiplied, the figure beside a rule would
- * depend on which rules fired before it.
+ * What a seat costs and why, as a pure function: no Clock, repository or transaction, so it tests
+ * with plain JUnit and no Docker. The rules are additive, not multiplied, so each line is
+ * independently true.
  */
 @Component
 public class PricingRules {
 
-    /* Stored on hold_price_rule, so these strings are part of the data and
-       renaming one is a migration, not a refactor. */
+    // Stored on hold_price_rule, so renaming one is a migration.
     static final String OCCUPANCY = "OCCUPANCY";
     static final String LEAD_TIME = "LEAD_TIME";
     static final String TIME_OF_DAY = "TIME_OF_DAY";
@@ -43,24 +34,16 @@ public class PricingRules {
     }
 
     /**
-     * The listed price, the adjusted price, and one line per rule.
-     *
-     * Every rule returns a line even when it lands in a zero band, because
-     * storing the bands that did not fire is what keeps "this rule did not
-     * apply" distinguishable from "this rule did not exist when the hold was
-     * taken". The API filters the zeros out; the database keeps them.
-     *
-     * Three parameters, not seven: everything describing the screening
-     * arrives as one record, so a caller cannot swap two Instants and still
+     * The listed price, the adjusted price, and one line per rule, zero bands included. Everything
+     * about the screening arrives as one record, so a caller cannot swap two Instants and still
      * compile.
      */
     public PriceBreakdown priceFor(int basePriceMinor,
                                    ScreeningFacts screening,
                                    Instant now) {
 
-        /* Worked out once and passed down. Three rules ask about a local clock
-           or a local date, and an instant has neither until a zone names one.
-           The zone is the cinema's and travels inside ScreeningFacts. */
+        // Worked out once: three rules need a local clock or date, and an instant has neither
+        // without a zone.
         ZonedDateTime local = screening.startsAt().atZone(screening.zone());
 
         List<PriceRule> lines = new ArrayList<>(List.of(
@@ -77,12 +60,9 @@ public class PricingRules {
 
         int ceiling = config.maxAdjustmentBp();
         if (totalBp > ceiling) {
-            /* The cap is a line on the receipt, not a silent truncation.
-               Its amount is the difference between the capped total and what
-               the rules asked for, NOT applyBp of its own basis points.
-               Deriving it as the difference is what keeps the lines summing
-               exactly to the price charged; computing it independently would
-               leave the receipt a rupee out whenever rounding disagreed. */
+            // The cap is a line on the receipt. Its amount is the difference between the capped
+            // total and what the rules asked for, not applyBp of its own basis points, so the lines
+            // sum exactly to the price charged.
             int cappedAdjustment = applyBp(basePriceMinor, ceiling);
             lines.add(new PriceRule(CAP, "Capped",
                     ceiling - totalBp,
@@ -98,15 +78,8 @@ public class PricingRules {
     }
 
     /**
-     * How full the house is, as whole percent.
-     *
-     * Integer division, so it floors: 79.6 percent stays in the lower band
-     * rather than rounding up into the higher one. Deterministic either way,
-     * and flooring is the reading that favours the customer.
-     *
-     * The zero guard cannot fire, because the seat view produces no rows for a
-     * screen with no seats, so nothing could have got this far. An
-     * ArithmeticException would be a poor way to discover otherwise.
+     * Whole percent by integer division, so 79.6 stays in the lower band, which favours the
+     * customer. The zero guard cannot fire: the seat view yields no rows for an empty screen.
      */
     private PriceRule occupancyLine(int base, int seatsTaken, int seatsTotal) {
         PricingProperties.Occupancy band = config.occupancy();
@@ -122,17 +95,9 @@ public class PricingRules {
     }
 
     /**
-     * Hours until the screening starts.
-     *
-     * toHours truncates, so 47h59m is 47 and falls inside a 48 hour band while
-     * exactly 48 hours does not. The labels are built from the configured
-     * thresholds rather than written out, so a label cannot end up claiming a
-     * boundary the config no longer has.
-     *
-     * A screening that already started gives negative hours and lands in the
-     * imminent band. That is wrong but it is not this function's bug: nothing
-     * stops a hold being claimed on a past showtime, and the fix belongs in
-     * HoldService.claim rather than being papered over here.
+     * toHours truncates, so 47h59m is in a 48 hour band and exactly 48 is not. Labels are built
+     * from the thresholds. A started screening gives negative hours and lands in imminent;
+     * HoldService.claim rejects those before pricing.
      */
     private PriceRule leadTimeLine(int base, Instant startsAt, Instant now) {
         PricingProperties.LeadTime band = config.leadTime();
@@ -151,7 +116,9 @@ public class PricingRules {
         return line(LEAD_TIME, "Plenty of time", 0, base, 2);
     }
 
-    /** Inclusive at both ends, so a 22:59 window includes 22:59 and not 23:00. */
+    /**
+     * Inclusive at both ends.
+     */
     private PriceRule timeOfDayLine(int base, ZonedDateTime local) {
         PricingProperties.TimeOfDay band = config.timeOfDay();
         LocalTime at = local.toLocalTime();
@@ -173,28 +140,20 @@ public class PricingRules {
     }
 
     /**
-     * How old the film is on the day it is shown, in whole weeks.
-     *
-     * Counted from the screening's own local date, not from today, so the band
-     * belongs to the screening and booking later cannot change it.
-     *
-     * Four outcomes, not three: a screening dated before release is a
-     * premiere, not a clamped negative, and labelling one "opening week" would
-     * be the one line on the receipt that is not true.
+     * Counted from the screening's own local date, not today, so booking later cannot change the
+     * band. A screening before release is a premiere, not a clamped negative.
      */
     private PriceRule weeksSinceReleaseLine(int base, LocalDate releasedOn,
                                             LocalDate screeningDate) {
         PricingProperties.WeeksSinceRelease band = config.weeksSinceRelease();
 
-        /* First: WEEKS.between throws on a null. An unknown date is not zero
-           weeks, so it makes no claim and adds nothing. */
+        // First, because WEEKS.between throws on null. An unknown date makes no claim.
         if (releasedOn == null) {
             return line(WEEKS_SINCE_RELEASE, "Release date unknown", 0, base, 5);
         }
 
-        /* Tested on the dates, not on the week count. WEEKS.between truncates
-           toward zero like Duration.toHours above, so a film out tomorrow is 0
-           weeks old and "weeks < 0" would never fire. */
+        // Tested on dates, not the week count: WEEKS.between truncates toward zero, so a film out
+        // tomorrow is 0 weeks and "weeks < 0" would never fire.
         if (screeningDate.isBefore(releasedOn)) {
             return line(WEEKS_SINCE_RELEASE, "Preview", band.previewBp(), base, 5);
         }
@@ -214,8 +173,7 @@ public class PricingRules {
         return line(WEEKS_SINCE_RELEASE, "Long run", 0, base, 5);
     }
 
-    /* One place where a line's money amount is worked out, so no band can
-       forget to round the same way as the others. */
+    // One place where a line's money is worked out, so every band rounds alike.
     private static PriceRule line(String code, String label,
                                   int basisPoints, int base, int sortOrder) {
         return new PriceRule(code, label, basisPoints,
@@ -223,14 +181,9 @@ public class PricingRules {
     }
 
     /**
-     * Scales an amount by basis points, rounding half away from zero, in
-     * integer arithmetic. 10000 basis points is 100%.
-     *
-     * The product is a long, not an int. A seat above roughly 5,370 rupees
-     * times 4000 basis points overflows a 32-bit int, and a silent wraparound
-     * in a price is the worst failure mode available.
-     *
-     * Negative basis points are real: a discount band, and the cap line.
+     * Scales by basis points (10000 is 100%), rounding half away from zero. The product is a long:
+     * a seat above about 5,370 rupees at 4000 bp overflows an int, and a silent wraparound in a
+     * price is the worst failure. Negative bp is real: discounts and the cap.
      */
     static int applyBp(int baseMinor, int basisPoints) {
         long n = (long) baseMinor * basisPoints;

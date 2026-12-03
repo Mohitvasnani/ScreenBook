@@ -24,15 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The booking_overview view, which exists for a person reading the data in
- * psql or Neon and which nothing in the application uses. The risk in it is the
- * join: booking_seat fans a booking out to one row per seat, and a wrong
- * GROUP BY or a wrong join type would show up as repeated bookings or missing
- * ones, with every query still running without error.
- *
- * Not @Transactional, for the same reason as BookingOwnershipTest: the
- * services open their own transactions and the rows have to be committed for
- * the view to see them. Each test books fresh seats and leaves the rows behind.
+ * The booking_overview view, for people reading data in psql or Neon. The risk is the join:
+ * booking_seat fans a booking out per seat, and a wrong GROUP BY or join type shows as repeated or
+ * missing bookings with no error. Not @Transactional, like BookingOwnershipTest: rows must be
+ * committed for the view to see them.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -54,8 +49,8 @@ class BookingOverviewTest {
     JdbcClient jdbc;
 
     /**
-     * The fan-out check. Two seats must still be one row, with both seats named
-     * and the total taken from the lines, not multiplied by the join.
+     * Fan-out check: two seats are one row, with the total from the lines, not multiplied by the
+     * join.
      */
     @Test
     @DisplayName("a two-seat booking is one row with both seats and the summed total")
@@ -66,8 +61,7 @@ class BookingOverviewTest {
 
         List<OverviewRow> rows = overviewOf(booked.bookingReference());
 
-        /* Exactly one, not "contains": a row per seat is the bug this exists
-           to catch. */
+        // Exactly one, not "contains": a row per seat is the bug.
         assertEquals(1, rows.size(), "the view should have one row per booking");
         OverviewRow row = rows.getFirst();
 
@@ -82,9 +76,8 @@ class BookingOverviewTest {
     }
 
     /**
-     * The LEFT JOIN check. A guest has no app_user row, so an inner join would
-     * drop the booking from the view without any error. Asserting that the row
-     * exists is the test; the other columns say what it should look like.
+     * LEFT JOIN check: a guest has no app_user row, so an inner join would drop the booking
+     * silently.
      */
     @Test
     @DisplayName("a guest booking is still in the view, with the address from checkout")
@@ -102,15 +95,13 @@ class BookingOverviewTest {
         assertFalse(row.hasAccount());
     }
 
-    // helpers
 
     private String freshEmail() {
         return "overview-" + UUID.randomUUID() + "@example.com";
     }
 
     /**
-     * Two seats on one screening, as a guest hold. Ownership is applied at
-     * confirm, which is where userId comes in (null for a guest).
+     * Two seats on one screening, as a guest hold. userId is applied at confirm.
      */
     private BookingResponse bookTwoSeats(UUID userId, String email) {
         Target first = jdbc.sql("""
@@ -143,7 +134,9 @@ class BookingOverviewTest {
         return bookings.confirm(hold.holdId(), userId, email);
     }
 
-    /** "A2, A3", in the order BookingResponse already sorts them. */
+    /**
+     * "A2, A3", in BookingResponse's order.
+     */
     private static String seatNames(BookingResponse booked) {
         return booked.seats().stream()
                 .map(seat -> seat.rowLabel() + seat.seatNumber())

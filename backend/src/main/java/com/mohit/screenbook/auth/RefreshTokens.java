@@ -25,8 +25,8 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * The server side of a session. The access token is stateless; this table is
- * the only thing that makes logging out mean anything.
+ * The server side of a session. The access token is stateless; this table is what makes logout mean
+ * anything.
  */
 @Repository
 public class RefreshTokens {
@@ -34,8 +34,7 @@ public class RefreshTokens {
     private static final Logger log = LoggerFactory.getLogger(RefreshTokens.class);
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    /* 256 bits. Unguessable by brute force, which is why the stored hash can
-       be a fast one: there is no dictionary to run against it. */
+    // 256 bits, so a fast hash is enough.
     private static final int TOKEN_BYTES = 32;
 
     private static final String INSERT = """
@@ -49,9 +48,8 @@ public class RefreshTokens {
             WHERE token_hash = :hash
             """;
 
-    /* The AND used_at IS NULL is the whole concurrency control: two requests
-       presenting the same token both see NULL on read, and exactly one of them
-       updates a row. The loser gets zero and is treated as a reuse. */
+    // AND used_at IS NULL is the concurrency control: two requests with the same token both read
+    // NULL and exactly one updates a row. The loser gets zero and counts as a reuse.
     private static final String MARK_USED = """
             UPDATE refresh_token SET used_at = :now
             WHERE id = :id AND used_at IS NULL
@@ -78,7 +76,9 @@ public class RefreshTokens {
                 TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** The new token, exactly once. Only its hash is kept. */
+    /**
+     * The new token, exactly once. Only its hash is kept.
+     */
     @Transactional
     public String issue(UUID userId) {
         byte[] bytes = new byte[TOKEN_BYTES];
@@ -89,10 +89,8 @@ public class RefreshTokens {
                 .param("id", UUID.randomUUID())
                 .param("userId", userId)
                 .param("hash", sha256(raw))
-                /* OffsetDateTime, not Instant: the driver will not infer a SQL
-                   type for an Instant, because an Instant carries no zone and
-                   it declines to guess. UTC because that is what timestamptz
-                   stores regardless. */
+                // OffsetDateTime, not Instant, as in PasswordResetTokens. UTC is what timestamptz
+                // stores.
                 .param("expiresAt", clock.instant().plus(ttl).atOffset(ZoneOffset.UTC))
                 .update();
 
@@ -103,13 +101,9 @@ public class RefreshTokens {
     }
 
     /**
-     * Exchanges a refresh token for its replacement.
-     *
-     * Every rejection is the same InvalidRefreshTokenException, whether the
-     * token never existed, expired, or was already used. The client cannot
-     * tell the cases apart, which matters for the reuse case: an attacker
-     * should not learn that they were detected. The server log says so
-     * instead.
+     * Exchanges a refresh token for its replacement. Every rejection is the same exception, so a
+     * client cannot tell reuse from expiry and an attacker does not learn they were detected. The
+     * log says so.
      */
     @Transactional
     public Rotation rotate(String rawToken) {
@@ -129,9 +123,8 @@ public class RefreshTokens {
 
         Instant now = clock.instant();
 
-        /* Already exchanged. The real client has its replacement, so whoever
-           is presenting this one should not have it. Drop every session the
-           user has rather than guess which is the attacker. */
+        // Already exchanged, so the presenter should not have it. Drop every session rather than
+        // guess which is the attacker.
         if (stored.usedAt() != null) {
             log.warn("Refresh token reuse detected for user {}; revoking all sessions",
                     stored.userId());
@@ -148,9 +141,8 @@ public class RefreshTokens {
                 .param("now", now.atOffset(ZoneOffset.UTC))
                 .update();
 
-        /* Lost the race with a concurrent exchange of the same token. Treated
-           as reuse, which is strictly correct and is also why the client keeps
-           a single shared refresh in flight rather than one per tab. */
+        // Lost a race with a concurrent exchange of the same token. Treated as reuse, which is why
+        // the client keeps one shared refresh in flight.
         if (marked == 0) {
             log.warn("Concurrent refresh of one token for user {}; revoking all sessions",
                     stored.userId());
@@ -161,24 +153,19 @@ public class RefreshTokens {
         return new Rotation(stored.userId(), issue(stored.userId()));
     }
 
-    /** Logout. Deleting rather than marking used: there is no replacement. */
+    /**
+     * Logout. Deleted rather than marked used: there is no replacement.
+     */
     @Transactional
     public void revoke(String rawToken) {
         jdbc.sql(DELETE_ONE).param("hash", sha256(rawToken)).update();
     }
 
     /**
-     * Revocation commits independently of whatever called it.
-     *
-     * The reuse path deletes every session and then throws, and the throw
-     * rolls back the surrounding transaction. In one transaction the delete
-     * would go with it: the compromise would be detected, reported, and then
-     * quietly undone. A separate transaction is what makes the response to an
-     * attack outlive the rejection of it.
-     *
-     * A TransactionTemplate rather than @Transactional(REQUIRES_NEW) because
-     * rotate() calls this from inside the same class, and a self-invocation
-     * never passes through the proxy that would apply the annotation.
+     * Commits independently of the caller. The reuse path deletes every session and then throws,
+     * and the throw would roll the delete back, undoing the response to the attack.
+     * TransactionTemplate rather than @Transactional(REQUIRES_NEW) because rotate() calls this from
+     * the same class and a self-invocation skips the proxy.
      */
     public void revokeAll(UUID userId) {
         inOwnTransaction.executeWithoutResult(status ->
@@ -189,10 +176,8 @@ public class RefreshTokens {
     }
 
     /**
-     * SHA-256, not BCrypt. BCrypt is slow by design because passwords are
-     * low-entropy and worth brute-forcing; a 256-bit random value is neither,
-     * so slowness buys nothing and costs a table scan, since the row has to be
-     * found by hash rather than by trying every candidate.
+     * SHA-256, not BCrypt. BCrypt is slow because passwords are guessable; a 256-bit random value
+     * is not, and the row has to be found by its hash.
      */
     private static String sha256(String value) {
         try {

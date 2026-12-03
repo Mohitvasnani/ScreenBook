@@ -3,9 +3,8 @@ package com.mohit.screenbook.common;
 import org.springframework.http.HttpStatus;
 
 /**
- * 409 rather than 422, because the request was valid when the page was loaded
- * and the world moved on. Same family as SeatsUnavailableException: the client
- * should refresh rather than correct anything.
+ * 409 rather than 422: the request was valid when the page loaded. Like SeatsUnavailableException,
+ * the client should refresh, not correct.
  */
 public class ShowtimeStartedException extends ApiException {
 

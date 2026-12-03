@@ -6,15 +6,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * One definition of how a high-entropy token is stored.
- *
- * SHA-256, not BCrypt, and the distinction matters. BCrypt is deliberately slow
- * because passwords are low-entropy and worth brute-forcing. A 256-bit random
- * value has no dictionary to run against it, so slowness buys nothing and costs
- * a table scan: the row has to be found by its hash rather than by hashing every
- * candidate row in turn.
- *
- * Passwords do not come through here. They go through BCrypt.
+ * How a high-entropy token is stored: SHA-256, not BCrypt. BCrypt is slow because passwords are
+ * guessable; a 256-bit random value has no dictionary, and the row is found by its hash. Passwords
+ * go through BCrypt.
  */
 public final class Hashes {
 

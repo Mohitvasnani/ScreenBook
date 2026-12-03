@@ -1,14 +1,9 @@
 package com.mohit.screenbook.pricing;
 
 /**
- * One line of the breakdown: which rule, which band it landed in, and what
- * that cost. Both numbers are signed, because a discount and the cap line are
- * negative.
- *
- * label is resolved copy rather than a code, because it is a snapshot. The
- * text depends on the band, not just the rule, and it is the explanation that
- * was on the customer's screen. Rewording a band later must not change why an
- * old booking cost what it did.
+ * One breakdown line: which rule, which band, what it cost. Both numbers are signed. label is
+ * resolved copy, a snapshot of what the customer saw, so rewording a band later cannot change why
+ * an old booking cost what it did.
  */
 public record PriceRule(
         String code,

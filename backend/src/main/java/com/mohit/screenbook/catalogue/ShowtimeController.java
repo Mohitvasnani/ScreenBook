@@ -30,27 +30,12 @@ public class ShowtimeController {
     }
 
     /**
-     * cinemaId is required, with no default.
-     *
-     * There is no sensible default. 130 cinemas have 6,366 upcoming screenings
-     * between them, and the twelve soonest on earth is not a listing anyone can
-     * read: at four slots a day it is tonight at four arbitrary buildings in two
-     * countries. "What is on near me" is answered by picking a cinema first,
-     * which is what the cinema endpoints are for.
-     *
-     * A missing parameter is a 400 from Spring itself, in problem+json, so this
-     * needs no check of its own.
+     * cinemaId is required: there is no sensible default listing. A missing parameter is a 400 from
+     * Spring.
      */
     /**
-     * date is optional. Without it this is the soonest few, which is what it
-     * always was. With it, it is that calendar day at the cinema, in the
-     * cinema's own timezone, and the cap is the day's, not the list's: a day is
-     * a bounded thing a viewer reads whole, where "soonest" has to stop
-     * somewhere.
-     *
-     * ISO.DATE is what makes "2026-12-05" parse into a LocalDate, and nothing
-     * else does: without the annotation Spring has no format to try. A value
-     * that does not parse is a 400 from Spring, like a non-numeric cinemaId.
+     * date is optional. Without it, the soonest few. With it, that calendar day in the cinema's own
+     * timezone, capped per day. ISO.DATE is what makes Spring parse it.
      */
     @GetMapping
     public List<ShowtimeSummary> list(
@@ -63,9 +48,8 @@ public class ShowtimeController {
     }
 
     /**
-     * Which days at this cinema still have something on, with a count, for the
-     * date strip. A literal path, so it wins over /{showtimeId} below and
-     * "days" is never parsed as an id.
+     * Days at this cinema that still have something on, for the date strip. A literal path wins
+     * over /{showtimeId}.
      */
     @GetMapping("/days")
     public List<ShowtimeDay> days(@RequestParam long cinemaId) {
@@ -73,10 +57,7 @@ public class ShowtimeController {
     }
 
     /**
-     * One screening, so a page reached by URL with only a showtime id does not
-     * have to find it in a list it cannot ask for. The seat map and the checkout
-     * are both reached that way, and both need the film, the time and the cinema
-     * to render a heading.
+     * One screening, for pages reached by URL with only a showtime id.
      */
     @GetMapping("/{showtimeId}")
     public ShowtimeSummary one(@PathVariable long showtimeId) {

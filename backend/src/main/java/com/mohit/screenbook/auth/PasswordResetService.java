@@ -33,21 +33,10 @@ public class PasswordResetService {
     }
 
     /**
-     * Starts a reset, and tells the caller nothing.
-     *
-     * Returns void on purpose. An unknown address, a rate-limited one and a
-     * real one are indistinguishable from outside, because a different answer
-     * for any of them turns this endpoint into a way to test which addresses
-     * are registered. Signup has to leak that to be usable; this does not.
-     *
-     * The token is url-safe Base64 with no padding, so it goes into the query
-     * string as-is with nothing to encode.
-     *
-     * Not @Transactional, deliberately. The mail has to go out after the token
-     * is committed, not inside the transaction that writes it: otherwise a
-     * rollback leaves somebody holding a link for a token that no longer
-     * exists. issue() is atomic by itself and the only other statement here is
-     * one read, so there is nothing for an outer transaction to protect.
+     * Starts a reset and tells the caller nothing, so unknown, rate-limited and real addresses look
+     * the same from outside. The token is url-safe Base64 without padding, so it needs no encoding
+     * in a query string. Not @Transactional on purpose: the mail must go out after the token is
+     * committed, or a rollback leaves a link for a token that does not exist.
      */
     public void request(String rawEmail) {
         String email = Emails.normalise(rawEmail);
@@ -60,17 +49,9 @@ public class PasswordResetService {
     }
 
     /**
-     * Spends the token, sets the password, and ends every session.
-     *
-     * Revoking is not optional. A password change that leaves the old sessions
-     * alive is not a password change: whoever prompted the reset is still
-     * signed in everywhere they already were. revokeAll commits in its own
-     * transaction, which is what makes it survive anything that throws after
-     * this point.
-     *
-     * Does not sign the user in. They have just chosen a password and proving
-     * they can type it is a second of friction against the chance that the
-     * link was opened by the wrong person on a shared machine.
+     * Spends the token, sets the password, ends every session. Revoking is not optional: a password
+     * change that leaves old sessions alive is not one. revokeAll commits in its own transaction so
+     * it survives a later throw. Does not sign the user in.
      */
     @Transactional
     public void confirm(ResetPasswordRequest request) {

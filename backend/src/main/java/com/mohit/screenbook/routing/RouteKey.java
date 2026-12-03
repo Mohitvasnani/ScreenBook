@@ -3,11 +3,9 @@ package com.mohit.screenbook.routing;
 import com.mohit.screenbook.common.ValidationFailedException;
 
 /**
- * Cache key and request in one. The origin is snapped to a grid of about 110
- * metres before either is built, so a cached answer is exactly what the
- * provider would have returned for the key, and the provider never sees a
- * precise location. Validation lives here so a key cannot exist with a point
- * that is not on the planet.
+ * Cache key and request in one. The origin is snapped to a grid of about 110 metres first, so a
+ * cache hit equals what the provider would return and the provider never sees a precise location.
+ * Validation lives here so a key cannot hold an off-planet point.
  */
 public record RouteKey(long cinemaId, double lat, double lon) {
 

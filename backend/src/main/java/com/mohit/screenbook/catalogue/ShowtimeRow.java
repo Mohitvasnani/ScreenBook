@@ -7,16 +7,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 /**
- * One row of the upcoming-showtimes query. Internal: ShowtimeSummary is the
- * JSON shape.
- *
- * baseFromPriceMinor is the cheapest listed seat in the house for this
- * screening, which is the lowest row in the price table for its hall class.
- * The service turns that into the cheapest price actually on sale.
- *
- * seatsTaken rather than seatsAvailable, because that is what
- * showtime_occupancy reports and what the pricing rules want. The subtraction
- * happens once, in the service, next to the thing that needs it.
+ * One row of the upcoming-showtimes query. Internal: ShowtimeSummary is the JSON shape. seatsTaken,
+ * not seatsAvailable, because that is what showtime_occupancy reports and what the rules want.
  */
 public record ShowtimeRow(
         long id,
@@ -24,23 +16,20 @@ public record ShowtimeRow(
         String filmTitle,
         String screenName,
         Instant startsAt,
-        /* The cinema's zone, for the pricing rules. Not carried onto
-           ShowtimeSummary: a listing is already scoped to one cinema, so the
-           client reads the zone once from the cinema rather than on every
-           row. */
+        // The cinema's zone, for the pricing rules. Not on ShowtimeSummary, since a listing is
+        // scoped to one cinema.
         ZoneId zone,
         int runtimeMinutes,
         int baseFromPriceMinor,
         String currency,
         int seatsTaken,
         int seatsTotal,
-        /* Film-level, both nullable. releasedOn feeds the fifth pricing rule
-           and stops here. posterPath is passed through to the client. */
+        // Both nullable. releasedOn feeds the fifth pricing rule and stops here. posterPath is
+        // passed through.
         LocalDate releasedOn,
         String posterPath
 ) {
 
-    /** The same facts ShowtimePricingInputs states, from a listing row. */
     public ScreeningFacts facts() {
         return new ScreeningFacts(seatsTaken, seatsTotal, startsAt, zone, releasedOn);
     }

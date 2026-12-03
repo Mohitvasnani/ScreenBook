@@ -6,16 +6,10 @@ import jakarta.persistence.Embeddable;
 import java.util.Objects;
 
 /**
- * One tier on a hold, with that tier's listed price frozen at the moment of
- * the claim.
- *
- * @Embeddable for the same reason HoldSeat is: no identity of its own, cannot
- * exist without its hold, and the table's primary key is (hold_id, tier).
- *
- * A hold can span tiers, and the pricing rules are percentages of a base, so
- * the base has to be stored once per tier. The rules for that tier hang off
- * this row by the composite foreign key (hold_id, tier), which is what stops a
- * rule line naming a tier its hold does not have.
+ * One tier on a hold, with its listed price frozen at claim time. @Embeddable like HoldSeat;
+ * primary key (hold_id, tier). A hold can span tiers and rules are percentages of a base, so the
+ * base is stored once per tier. Rule lines hang off this row by the composite foreign key (hold_id,
+ * tier).
  */
 @Embeddable
 public class HoldPriceGroup {
@@ -27,8 +21,7 @@ public class HoldPriceGroup {
     private int basePriceMinor;
 
     protected HoldPriceGroup() {
-        // Hibernate builds instances by reflection and needs a no-arg
-        // constructor.
+        // Hibernate needs a no-arg constructor.
     }
 
     static HoldPriceGroup of(String tier, int basePriceMinor) {
@@ -42,10 +35,8 @@ public class HoldPriceGroup {
     public int getBasePriceMinor() { return basePriceMinor; }
 
     /**
-     * Identity is the tier alone, because the table's primary key is
-     * (hold_id, tier). Including the price would let this Set hold two
-     * elements Postgres then rejects as duplicates. Same reasoning as
-     * HoldSeat excluding its price.
+     * Identity is the tier alone, matching the primary key. Including the price would let the Set
+     * hold elements Postgres rejects as duplicates.
      */
     @Override
     public boolean equals(Object other) {

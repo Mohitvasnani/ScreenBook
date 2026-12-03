@@ -2,7 +2,9 @@ package com.mohit.screenbook.common;
 
 import org.springframework.http.HttpStatus;
 
-/** The same key sent with a different request. A client bug, so it is reported. */
+/**
+ * The same key with a different request: a client bug.
+ */
 public class IdempotencyKeyReusedException extends ApiException {
 
     public IdempotencyKeyReusedException() {

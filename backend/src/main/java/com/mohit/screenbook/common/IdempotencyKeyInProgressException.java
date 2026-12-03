@@ -3,9 +3,8 @@ package com.mohit.screenbook.common;
 import org.springframework.http.HttpStatus;
 
 /**
- * A retry that arrived while the first attempt is still running. There is no
- * honest answer yet: the booking may or may not exist in a moment, so the
- * client is told to ask again rather than given a guess.
+ * A retry that arrived while the first attempt is still running. There is no honest answer yet, so
+ * the client is told to ask again.
  */
 public class IdempotencyKeyInProgressException extends ApiException {
 

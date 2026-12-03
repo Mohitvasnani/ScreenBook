@@ -15,37 +15,33 @@ import java.util.EnumSet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The pricing rules, in isolation.
- *
- * No @SpringBootTest, no Testcontainers, no Docker. priceFor is a pure
- * function of its arguments and now arrives as a parameter, so these run in
- * milliseconds. They are the only fast tests in the project.
- *
- * Config is built here rather than read from application.properties on
- * purpose. A test that reads production config breaks the moment you tune a
- * band for the demo, which makes tuning the demo frightening.
- *
- * Every case isolates one rule by keeping the other four in their zero band:
- * an empty house, a Wednesday, mid-afternoon, three days out, and a film whose
- * release date is unknown.
+ * The pricing rules in isolation: no Spring, no Docker. priceFor is pure, so these run in
+ * milliseconds and are the only fast tests here. Config is built here, not read from
+ * application.properties, so tuning a band does not break them. Each case isolates one rule by
+ * keeping the other four in their zero band: empty house, Wednesday, mid-afternoon, three days out,
+ * unknown release date.
  */
 class PricingRulesTest {
 
-    /** 200 rupees in paise. */
+    /**
+     * 200 rupees in paise.
+     */
     private static final int BASE = 20_000;
     private static final int SEATS = 120;
 
-    /* The zone is the cinema's now, so it is an argument rather than config.
-       Most cases below use Jaipur, which is what the old configured zone was,
-       so their meaning is unchanged. Liverpool exists for the two cases that
-       could not be written at all while there was one global zone. */
+    // The zone is the cinema's, so it is an argument. Most cases use Jaipur; Liverpool exists for
+    // the two cases that were impossible with one global zone.
     private static final ZoneId KOLKATA = ZoneId.of("Asia/Kolkata");
     private static final ZoneId LIVERPOOL = ZoneId.of("Europe/London");
 
-    /** Wednesday 11 November 2026, 14:00 in Asia/Kolkata, which is 08:30 UTC. */
+    /**
+     * Wednesday 11 November 2026, 14:00 in Asia/Kolkata, which is 08:30 UTC.
+     */
     private static final Instant WED_AFTERNOON = Instant.parse("2026-11-11T08:30:00Z");
 
-    /** The same moment as a date in Asia/Kolkata, which is what the fifth rule sees. */
+    /**
+     * The same moment as a date in Asia/Kolkata, which the fifth rule sees.
+     */
     private static final LocalDate SCREENING_DATE = LocalDate.of(2026, 11, 11);
 
     private static PricingRules rules() {
@@ -65,11 +61,8 @@ class PricingRulesTest {
     }
 
     /**
-     * The screening as the rules see it, with everything in its zero band.
-     *
-     * releasedOn is null in the short overload, which is the fifth rule's zero
-     * band in the way an empty house is occupancy's. That is what keeps every
-     * assertion here the number it was before a fifth rule existed.
+     * The screening with everything in its zero band. releasedOn is null in the short overload, the
+     * fifth rule's zero band.
      */
     private static ScreeningFacts facts(Instant startsAt, ZoneId zone) {
         return facts(0, SEATS, startsAt, zone, null);
@@ -94,10 +87,8 @@ class PricingRulesTest {
     }
 
     /**
-     * The invariant that matters most, asserted on every case below. If the
-     * lines do not sum to the price, the receipt shows arithmetic that does
-     * not work, and that is true whether the cause is a rounding mistake or
-     * the cap.
+     * The invariant asserted on every case: if lines do not sum to the price, the receipt's
+     * arithmetic is wrong, whether from rounding or the cap.
      */
     private static void assertAddsUp(PriceBreakdown breakdown) {
         int sum = breakdown.rules().stream()
@@ -108,7 +99,6 @@ class PricingRulesTest {
                 "base plus every line must equal the adjusted price");
     }
 
-    // ------------------------------------------------------------- baseline
 
     @Test
     @DisplayName("an empty midweek matinee three days out costs the listed price")
@@ -131,13 +121,11 @@ class PricingRulesTest {
         PriceBreakdown b = rules().priceFor(
                 BASE, facts(WED_AFTERNOON, KOLKATA), daysBefore(WED_AFTERNOON, 3));
 
-        /* Five lines, not zero. Storing the bands that did not fire is what
-           keeps "this rule did not apply" distinguishable from "this rule did
-           not exist when the hold was taken". The API filters the zeros. */
+        // Five lines, not zero, so "did not apply" stays distinguishable from "did not exist yet".
+        // The API filters the zeros.
         assertEquals(5, b.rules().size());
     }
 
-    // ------------------------------------------------------------ occupancy
 
     private int occupancyBpFor(int seatsTaken) {
         return bpOf(rules().priceFor(BASE,
@@ -167,7 +155,6 @@ class PricingRulesTest {
         assertAddsUp(b);
     }
 
-    // ------------------------------------------------------------ lead time
 
     private int leadTimeBpFor(Duration until) {
         return bpOf(rules().priceFor(BASE,
@@ -188,7 +175,6 @@ class PricingRulesTest {
                 "a minute inside 6 hours is imminent");
     }
 
-    // ---------------------------------------------------------- time of day
 
     private int timeOfDayBpFor(String startsAt) {
         Instant start = Instant.parse(startsAt);
@@ -197,9 +183,7 @@ class PricingRulesTest {
     }
 
     /**
-     * These are the cases that fail if the zone is wrong. 11:30Z is not an
-     * evening in UTC and is 17:00 in Asia/Kolkata, so a bare
-     * LocalTime.ofInstant or a system default zone gives the opposite answer.
+     * These fail if the zone is wrong: 11:30Z is not evening in UTC and is 17:00 in Asia/Kolkata.
      */
     @Test
     @DisplayName("evening window is read in the cinema's zone, not UTC")
@@ -210,7 +194,6 @@ class PricingRulesTest {
         assertEquals(0,   timeOfDayBpFor("2026-11-11T17:30:00Z"), "23:00 local");
     }
 
-    // ---------------------------------------------------------- day of week
 
     private int dayOfWeekBpFor(String startsAt) {
         Instant start = Instant.parse(startsAt);
@@ -219,9 +202,8 @@ class PricingRulesTest {
     }
 
     /**
-     * The sharpest version of the same trap. All three of these are 00:30
-     * local, so the time-of-day rule stays quiet, and the first and last give
-     * the opposite answer under UTC from under Asia/Kolkata.
+     * The sharpest version of the trap: all three are 00:30 local, so time-of-day stays quiet, and
+     * the first and last differ between UTC and Asia/Kolkata.
      */
     @Test
     @DisplayName("weekend is read in the cinema's zone, not UTC")
@@ -234,7 +216,6 @@ class PricingRulesTest {
                 "Saturday in UTC, Sunday 00:30 in Kolkata");
     }
 
-    // -------------------------------------------------- weeks since release
 
     private int releaseBpFor(LocalDate releasedOn) {
         return bpOf(rules().priceFor(BASE,
@@ -243,7 +224,9 @@ class PricingRulesTest {
                 PricingRules.WEEKS_SINCE_RELEASE);
     }
 
-    /** Every boundary, with openingWeeks 1 and recentWeeks 4 as exclusive bounds. */
+    /**
+     * Every boundary, with openingWeeks 1 and recentWeeks 4 as exclusive bounds.
+     */
     @Test
     @DisplayName("release age bands, at every boundary")
     void weeksSinceReleaseBands() {
@@ -264,9 +247,7 @@ class PricingRulesTest {
     }
 
     /**
-     * The regression test for the truncation trap, asserted directly so the
-     * reason the guard compares dates is in the file rather than only in a
-     * comment.
+     * Regression test for the truncation trap, asserted directly.
      */
     @Test
     @DisplayName("a premiere the day before release is a preview, not opening week")
@@ -280,8 +261,8 @@ class PricingRulesTest {
     }
 
     /**
-     * Why the count runs from the screening and not from today. If it ran from
-     * now, the earlier booking would be a preview and the later one would not.
+     * Why the count runs from the screening, not today: from now, the earlier booking would be a
+     * preview and the later one would not.
      */
     @Test
     @DisplayName("booking later does not change the release band")
@@ -310,18 +291,11 @@ class PricingRulesTest {
         assertAddsUp(b);
     }
 
-    // ------------------------------------------------------------- the zone
 
     /**
-     * The reason the zone is a parameter and not configuration.
-     *
-     * One instant, two cinemas. 14:00Z is 19:30 in Jaipur, inside the 17:00 to
-     * 22:59 evening band, and 14:00 in Liverpool, outside it. Under one global
-     * zone exactly one of these two was always wrong, and which one depended on
-     * a property file rather than on where the cinema is.
-     *
-     * Everything else here is in its zero band, so the only line that can move
-     * is the time-of-day one.
+     * The reason the zone is a parameter. 14:00Z is 19:30 in Jaipur (inside the 17:00 to 22:59
+     * evening band) and 14:00 in Liverpool (outside). With one global zone, exactly one was always
+     * wrong.
      */
     @Test
     @DisplayName("one instant is an evening in Jaipur and an afternoon in Liverpool")
@@ -340,12 +314,9 @@ class PricingRulesTest {
     }
 
     /**
-     * The same trap one rule down, so that a fix which only reached
-     * timeOfDayLine cannot pass.
-     *
-     * 23:00Z on Thursday is 04:30 on Friday in Jaipur, and Friday is a weekend
-     * day in this config. Both local times sit outside the evening window, so
-     * the only line that can move is the weekend one.
+     * The same trap one rule down. 23:00Z Thursday is 04:30 Friday in Jaipur, and Friday is a
+     * weekend day here. Both local times are outside the evening window, so only the weekend line
+     * can move.
      */
     @Test
     @DisplayName("the weekend band follows the cinema across the date boundary")
@@ -363,20 +334,16 @@ class PricingRulesTest {
                 "still Thursday 23:00 in Liverpool");
     }
 
-    // ----------------------------------------------------------- everything
 
     /**
-     * The headline case, and the row from the price table that was agreed:
-     * a 200 rupee seat becomes 280 at full tilt. Pinned as a test so tuning a
-     * band cannot quietly change the number in the README.
-     *
-     * Four rules fire, not five: the release date is unknown, so the fifth
-     * contributes a zero line. That is why the figure is still 280.
+     * The headline case from the agreed price table: a 200 rupee seat becomes 280 at full tilt.
+     * Pinned so tuning a band cannot quietly change the README's number. Four rules fire, since the
+     * release date is unknown.
      */
     @Test
     @DisplayName("full house, Friday evening, three hours out: 200 becomes 280")
     void allFourRulesTogether() {
-        // Friday 13 November 2026, 19:00 Asia/Kolkata
+        // Friday 13 November 2026, 19:00 Asia/Kolkata.
         Instant start = Instant.parse("2026-11-13T13:30:00Z");
         PriceBreakdown b = rules().priceFor(
                 BASE, facts(SEATS, SEATS, start, KOLKATA, null),
@@ -405,16 +372,11 @@ class PricingRulesTest {
         assertAddsUp(b);
     }
 
-    // ------------------------------------------------------------------ cap
 
     /**
-     * This file's own config cannot reach the cap, because the four firing
-     * bands sum to exactly its ceiling. So this lowers the ceiling to prove
-     * the clamp works rather than shipping it hot.
-     *
-     * The cap is a line on the receipt, not a silent truncation. That is what
-     * keeps assertAddsUp true: if the clamp just shrank the total, the rule
-     * lines would sum to more than the price charged.
+     * This config cannot reach the cap, since the four firing bands sum to its ceiling, so this
+     * lowers the ceiling to prove the clamp. The cap is a receipt line, which keeps assertAddsUp
+     * true.
      */
     @Test
     @DisplayName("over the ceiling, the cap appears as its own negative line")
@@ -431,7 +393,6 @@ class PricingRulesTest {
         assertAddsUp(b);
     }
 
-    // --------------------------------------------------------- the rounding
 
     @Test
     @DisplayName("applyBp rounds half away from zero, in integers")
@@ -441,9 +402,8 @@ class PricingRulesTest {
         assertEquals(0,    PricingRules.applyBp(20_000, 0));
         assertEquals(-2000, PricingRules.applyBp(20_000, -1000));
 
-        /* Exactly a half rounds away from zero in both directions, which is
-           the only rounding rule that is symmetric about zero. Half-up would
-           drift discounts and surcharges in opposite directions. */
+        // Exactly a half rounds away from zero both ways, the only rule symmetric about zero. Half-
+        // up would drift discounts and surcharges apart.
         assertEquals(1,  PricingRules.applyBp(1, 5000));
         assertEquals(-1, PricingRules.applyBp(1, -5000));
     }
@@ -451,9 +411,8 @@ class PricingRulesTest {
     @Test
     @DisplayName("a large price times a large band does not overflow")
     void noOverflow() {
-        /* 10 million paise is 100,000 rupees, far above any real seat, and
-           times 4000 basis points it overflows a 32-bit int. If the product
-           inside applyBp were an int this would come back negative. */
+        // 10 million paise at 4000 bp overflows an int. If the product inside applyBp were an int
+        // this would come back negative.
         assertEquals(4_000_000, PricingRules.applyBp(10_000_000, 4000));
     }
 }

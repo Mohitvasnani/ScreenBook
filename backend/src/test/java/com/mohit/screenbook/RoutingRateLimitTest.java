@@ -41,13 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * The route budget wired into RoutingService, against a real Redis and a fake
- * provider. RateLimiterTest already proves the bucket; this proves where the
- * service spends from it: only on a call that would reach the provider.
- *
- * The bucket holds two tokens and effectively never refills, so the third
- * distinct origin is refused every time. Origins 0.001 degrees apart land in
- * different snapped cells, and each cell is one provider call.
+ * The route budget wired into RoutingService, against real Redis and a fake provider.
+ * RateLimiterTest proves the bucket; this proves the service spends only on calls that would reach
+ * the provider. The bucket holds two tokens and barely refills, so the third distinct origin is
+ * refused. Origins 0.001 degrees apart land in different snapped cells, one provider call each.
  */
 @Import(TestcontainersConfiguration.class)
 @Testcontainers
@@ -60,7 +57,7 @@ class RoutingRateLimitTest {
     private static final double LAT_B = 53.4094;
     private static final double LAT_C = 53.4104;
 
-    /* RoutingService keeps this private. Repeated here to empty the bucket. */
+    // RoutingService keeps this private. Repeated to empty the bucket.
     private static final String BUCKET_KEY = "rl:routing:provider";
 
     private static final String ROUTE_JSON = """
@@ -106,9 +103,8 @@ class RoutingRateLimitTest {
 
         registry.add("spring.data.redis.url",
                 () -> "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
-        /* The app's 250 ms timeouts suit production. A cold first connection to
-           a container can exceed them, and the limiter would then fail open and
-           let a request through that this test expects to be refused. */
+        // The production 250 ms timeouts can be exceeded by a cold container connection, and the
+        // limiter would fail open, letting through a request this test expects refused.
         registry.add("spring.data.redis.connect-timeout", () -> "2s");
         registry.add("spring.data.redis.timeout", () -> "2s");
 
@@ -138,8 +134,7 @@ class RoutingRateLimitTest {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
-    /* The bucket lives in Redis and the routes in Caffeine, and both outlive a
-       test, so each test starts with both empty. */
+    // The bucket lives in Redis and routes in Caffeine, and both outlive a test.
     @BeforeEach
     void reset() {
         hits.set(0);
@@ -184,8 +179,8 @@ class RoutingRateLimitTest {
         controller.route(id, LAT_A, LON);
         controller.route(id, LAT_B, LON);
 
-        /* Without this the test would pass with no limiter at all, because a
-           cache hit is free either way. It proves the budget really is spent. */
+        // Without this the test passes with no limiter at all, since a cache hit is free either
+        // way.
         assertThrows(RateLimitedException.class, () -> controller.route(id, LAT_C, LON));
 
         RouteResponse cached = controller.route(id, LAT_A, LON);
@@ -199,7 +194,7 @@ class RoutingRateLimitTest {
     void refusalIsA429() throws Exception {
         long id = cinemaId();
 
-        /* The two 200s first, so the 429 below can only be the limiter. */
+        // The two 200s first, so the 429 can only be the limiter.
         assertEquals(200, routeOver(id, LAT_A).statusCode());
         assertEquals(200, routeOver(id, LAT_B).statusCode());
 

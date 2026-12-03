@@ -8,21 +8,16 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * The idempotency table, in plain SQL.
- *
- * Every method runs in its own transaction, REQUIRES_NEW rather than the
- * default. The claim has to be committed and visible to a concurrent request
- * BEFORE the booking runs, so it cannot share the booking's transaction. A
- * plain @Transactional would do that today, because the caller is not
- * transactional, but it would break silently the day somebody made it so.
+ * The idempotency table in plain SQL. REQUIRES_NEW on every method: the claim must commit and be
+ * visible to a concurrent request before the booking runs, and that would break silently if a
+ * caller ever became transactional.
  */
 @Repository
 public class IdempotencyStore {
 
     /**
-     * ON CONFLICT DO NOTHING rather than catching a duplicate key exception.
-     * A constraint violation poisons the transaction, so the alternative is an
-     * aborted transaction to recover from; this just reports zero rows written.
+     * ON CONFLICT DO NOTHING rather than catching a duplicate key: a constraint violation poisons
+     * the transaction.
      */
     private static final String CLAIM = """
             INSERT INTO idempotency_key (key, request_hash)
@@ -50,14 +45,18 @@ public class IdempotencyStore {
         this.jdbc = jdbc;
     }
 
-    /** A claimed key with no booking yet is an attempt still in flight. */
+    /**
+     * A claimed key with no booking yet is an attempt in flight.
+     */
     public record Claim(String requestHash, String bookingReference) {
         public boolean finished() {
             return bookingReference != null;
         }
     }
 
-    /** True if this request claimed the key, false if someone already had it. */
+    /**
+     * True if this request claimed the key.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean claim(String key, String requestHash) {
         return jdbc.sql(CLAIM)
@@ -85,8 +84,7 @@ public class IdempotencyStore {
     }
 
     /**
-     * Hands the key back after a failed attempt, so a genuine retry is not
-     * blocked forever by a booking that was never created.
+     * Hands the key back after a failed attempt, so a real retry is not blocked forever.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void release(String key) {

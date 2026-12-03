@@ -28,9 +28,8 @@ public class HoldController {
     }
 
     /**
-     * The Jwt is null for a guest, because /api/holds permits anonymous
-     * requests. That null is the whole signal the service needs: it decides
-     * whether the seat cap is three or six.
+     * A null Jwt is a guest, because /api/holds permits anonymous requests. That null is all the
+     * service needs to pick the seat cap.
      */
     @PostMapping
     public ResponseEntity<HoldResponse> create(

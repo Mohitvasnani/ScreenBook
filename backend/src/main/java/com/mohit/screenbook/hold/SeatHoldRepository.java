@@ -11,13 +11,10 @@ import java.util.UUID;
 public interface SeatHoldRepository extends JpaRepository<SeatHold, UUID> {
 
     /**
-     * Releases a hold only if it has not already ended, and reports how many
-     * rows that touched.
-     *
-     * The check and the write are one statement, so they are atomic without a
-     * lock and without the version. Two simultaneous releases produce one 1 and
-     * one 0 rather than an optimistic-lock failure, which matters because
-     * "already released" is not an error for a DELETE.
+     * Releases a hold only if it has not already ended, and reports rows touched. Check and write
+     * are one statement, so atomic without a lock or version. Two simultaneous releases give one 1
+     * and one 0, not an optimistic-lock failure, since "already released" is not an error for a
+     * DELETE.
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

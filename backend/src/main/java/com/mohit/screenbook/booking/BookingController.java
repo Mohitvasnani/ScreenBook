@@ -20,9 +20,8 @@ import java.util.UUID;
 public class BookingController {
 
     /**
-     * Two dependencies rather than one facade, because the POST and the GET
-     * are different concerns. Retry safety belongs to the write; a read of a
-     * booking that already exists has nothing to be idempotent about.
+     * Two dependencies rather than a facade: retry safety belongs to the write, and a read has
+     * nothing to be idempotent about.
      */
     private final IdempotentBookings idempotentBookings;
     private final BookingService bookings;
@@ -33,9 +32,7 @@ public class BookingController {
     }
 
     /**
-     * Idempotency-Key is optional, so a request without one behaves as it
-     * always did. The Jwt is null for a guest, which is what makes this a
-     * guest booking rather than rejecting it.
+     * Idempotency-Key is optional. A null Jwt is a guest booking, not a rejection.
      */
     @PostMapping
     public ResponseEntity<BookingResponse> create(
@@ -54,9 +51,8 @@ public class BookingController {
     }
 
     /**
-     * Public, and deliberately so. The reference is the ticket: a guest has
-     * nothing else, and the URL is meant to be reloadable and shareable.
-     * Guessing one means guessing six base32 characters.
+     * Public on purpose: the reference is the ticket, and the URL should reload and share. Guessing
+     * one means guessing six base32 characters.
      */
     @GetMapping("/{reference}")
     public BookingResponse get(@PathVariable String reference) {

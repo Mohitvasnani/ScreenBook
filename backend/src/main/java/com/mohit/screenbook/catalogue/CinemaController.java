@@ -11,20 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * The list, the city rollup and the detail read go straight to CinemaQuery,
- * because nothing happens to them between the query and the JSON.
- *
- * The two geo endpoints go through CinemaListService, because something now
- * does. A from-price is the pricing rules applied to a screening: it needs a
- * clock, it cannot be a column, and it is the same reason ShowtimeController
- * has a service. The previous version of this comment said there was no
- * service here because a class that forwards three calls is a layer pretending
- * to be a design. That was true of all five endpoints and is now true of
- * three.
- *
- * Validation and the clamp stay here. They are statements about the HTTP
- * contract: what a caller may ask for, and what the response has to admit it
- * actually used.
+ * Plain reads go straight to CinemaQuery. The two geo endpoints go through CinemaListService
+ * because they need pricing. Validation and the clamp stay here, since they are part of the HTTP
+ * contract.
  */
 @RestController
 @RequestMapping("/api/cinemas")
@@ -52,15 +41,8 @@ public class CinemaController {
     }
 
     /**
-     * country is optional, and absent means every cinema, so the call the
-     * frontend already makes is unchanged. It is a filter rather than a
-     * required parameter because the globe's opening state shows both markets
-     * at once, and an unknown code is an empty list rather than a 400, for the
-     * reason CinemaQuery.inCountry gives.
-     *
-     * filmId narrows to the cinemas with a screening of that film still to
-     * come, and combines with country. Optional, so the calls that exist are
-     * unchanged.
+     * country and filmId are optional filters and combine. An unknown country is an empty list, not
+     * a 400.
      */
     @GetMapping
     public List<CinemaSummary> list(@RequestParam(required = false) String country,
@@ -71,28 +53,14 @@ public class CinemaController {
         return country == null ? cinemas.all() : cinemas.inCountry(country);
     }
 
-    /**
-     * One row per city, which is what the globe draws before it zooms in far
-     * enough to show individual cinemas.
-     *
-     * Mapped before {cinemaId} for readability only, like /nearest and
-     * /within: a literal path segment beats a path variable whatever the
-     * declaration order, so "cities" never reaches the long parser.
-     */
     @GetMapping("/cities")
     public List<CinemaCity> cities() {
         return cinemas.cities();
     }
 
     /**
-     * Mapped before the {cinemaId} route in this file for readability only.
-     * Spring does not go by declaration order: a literal path segment beats a
-     * path variable, so /api/cinemas/nearest reaches this method and never
-     * tries to parse "nearest" as a long.
-     *
-     * limit is an Integer rather than an int with a defaultValue, so that
-     * "absent" and "a number the caller chose" stay distinguishable and the
-     * default lives in application.properties next to the cap.
+     * limit is an Integer so absent and chosen stay distinguishable. The default lives in
+     * application.properties next to the cap.
      */
     @GetMapping("/nearest")
     public List<NearestCinema> nearest(@RequestParam double lat,
@@ -106,21 +74,10 @@ public class CinemaController {
                     "limit must be at least 1, got %d.".formatted(requested));
         }
 
-        /* Clamped rather than rejected. Asking for 500 is not a mistake worth
-           an error, it is a client that does not know the cap, and the honest
-           response is as many as we will serve. A rejection would make the
-           client guess the number. */
+        // Clamped, not rejected: a client that asks for 500 should get as many as we serve.
         return nearby.nearest(lat, lon, Math.min(requested, nearestMax));
     }
 
-    /**
-     * Also mapped before {cinemaId}, and for the same non-reason: a literal
-     * path segment beats a path variable whatever the declaration order.
-     *
-     * The empty-radius fallback lives in the service now, because it needs the
-     * same pricing pass as the rows inside the radius and this method has no
-     * business knowing there is one.
-     */
     @GetMapping("/within")
     public CinemasWithin within(@RequestParam double lat,
                                 @RequestParam double lon,
@@ -142,10 +99,7 @@ public class CinemaController {
     }
 
     /**
-     * Shared by /nearest and /within so the two coordinate checks cannot drift.
-     * The isFinite guard is the important part: NaN compares false against
-     * every bound, so the original "lat < -90 || lat > 90" test let NaN
-     * through and straight into the spatial query.
+     * NaN compares false against every bound, so isFinite is checked first.
      */
     private static void requireValidPoint(double lat, double lon) {
         if (!Double.isFinite(lat) || lat < -90 || lat > 90) {

@@ -13,22 +13,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Cinemas, with the cheapest price on sale at each.
- *
- * Two queries, not one join. The geography query has already chosen the
- * cinemas and applied the clamp, so the price query takes its result and never
- * states a radius of its own. One place knows what use_spheroid is set to.
- *
- * One clock reading for the whole response, so the window and the lead-time
- * rule are decided by the same instant. Two readings would let a screening
- * fall inside the window and then be priced as though it were further away
- * than the window allows, which is a contradiction nobody would ever see and
- * nobody could ever reproduce.
- *
- * readOnly transactional across both queries on purpose, so the cinemas and
- * their prices come from one snapshot. Without it, a cinema whose only
- * screening in the window starts between the two queries would be listed with
- * no price, having had one a millisecond earlier.
+ * Cinemas with the cheapest price on sale at each. Two queries in one read-only transaction and one
+ * clock reading, so the cinemas, their prices and the lead-time rule all agree.
  */
 @Service
 public class CinemaListService {
@@ -57,16 +43,8 @@ public class CinemaListService {
     }
 
     /**
-     * The radius, and the one cinema outside it when the radius is empty.
-     *
-     * The fallback query runs only in the case that found nothing, which is
-     * the case with nothing to render, so its latency is free. Folding it into
-     * one statement with a window function would pay for it on every call to
-     * save it on the rare one.
-     *
-     * The fallback is priced too. "Nothing within 10km, the closest is 34km
-     * away and from 850" is the sentence this endpoint exists to let the
-     * client say, and the price is half of it.
+     * The radius, plus the nearest cinema outside it when the radius is empty. That fallback runs
+     * only in the empty case and is priced too.
      */
     @Transactional(readOnly = true)
     public CinemasWithin within(double lat, double lon, int radiusMetres) {
@@ -81,11 +59,8 @@ public class CinemaListService {
                 fallback.isEmpty() ? null : fallback.getFirst());
     }
 
-    /* A cinema with no screening in the window keeps its null, because
-       cheapest.get returns null for a key the map has no entry for. That is
-       the one case the map is deliberately not total for: absence of a price
-       and a price of zero are different answers, and the only honest way to
-       say the first is to say nothing. */
+    // No screening in the window leaves the price null. No price and a price of zero are different
+    // answers.
     private List<NearestCinema> priced(List<NearestCinema> rows) {
         if (rows.isEmpty()) {
             return rows;
@@ -101,20 +76,8 @@ public class CinemaListService {
     }
 
     /**
-     * One priced screening becomes one map entry, and Math::min settles the
-     * collisions. That merge function is the whole aggregate: the query
-     * returns a row per screening and this is where it becomes a row per
-     * cinema.
-     *
-     * It is also the part that has to be here rather than in SQL. min() over
-     * base_from_price_minor is answerable in one line of SQL and is the wrong
-     * number, because the five rules key off occupancy, lead time, time of
-     * day, day of week and weeks since release, and the base price is what a
-     * seat costs before any of them has applied.
-     *
-     * Without the merge function this throws IllegalStateException on the
-     * second screening at any cinema, which is every cinema. Worth knowing
-     * that the failure mode is loud.
+     * The merge function is the aggregate: a row per screening in, a row per cinema out. It lives
+     * in Java because SQL min() would see base prices, before the five pricing rules apply.
      */
     private Map<Long, Integer> cheapestByCinema(List<Long> cinemaIds, Instant now) {
         return showtimes.cheapestInWindow(cinemaIds, now, now.plus(window)).stream()

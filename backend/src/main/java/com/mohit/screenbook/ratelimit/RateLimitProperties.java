@@ -2,7 +2,9 @@ package com.mohit.screenbook.ratelimit;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** The limits, so they can differ per environment without a code change. */
+/**
+ * The limits, configurable per environment.
+ */
 @ConfigurationProperties(prefix = "screenbook.ratelimit")
 public record RateLimitProperties(Bucket routing) {
 

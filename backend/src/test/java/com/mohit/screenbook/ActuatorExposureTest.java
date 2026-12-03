@@ -22,10 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * SecurityConfig ends in permitAll, so anything exposed here is public.
- * Production exposes health and info only. The value is read from
- * application.properties and forced into the context, so a variable set in
- * the shell for local metrics cannot change what this checks.
+ * SecurityConfig ends in permitAll, so anything exposed is public. Production exposes health and
+ * info only. The value is read from application.properties, so a shell variable set for local
+ * metrics cannot change what this checks.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -49,7 +48,7 @@ class ActuatorExposureTest {
     @Test
     @DisplayName("production exposes health and nothing that reveals metrics")
     void metricsAreNotPublic() throws Exception {
-        /* The control first, so a 404 below cannot mean the actuator is off. */
+        // The control first, so a 404 below cannot mean the actuator is off.
         assertEquals(200, status("/actuator/health"));
 
         assertEquals(404, status("/actuator/prometheus"));

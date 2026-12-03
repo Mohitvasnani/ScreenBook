@@ -3,13 +3,9 @@ package com.mohit.screenbook.booking;
 import java.security.SecureRandom;
 
 /**
- * Human-facing codes, meant to be read aloud. No 0, 1, I, L, O or U, so the
- * code survives being dictated down a phone. The booking table has a CHECK
- * constraint on this exact shape, so a generator that drifts from this alphabet
- * fails loudly at the database rather than quietly producing bad references.
- *
- * 30^6 is 729 million, so a collision on the UNIQUE index is not a case worth
- * writing a retry for.
+ * Codes meant to be read aloud: no 0, 1, I, L, O or U. The booking table has a CHECK on this exact
+ * shape, so drift fails at the database. 30^6 is 729 million, so a UNIQUE collision is not worth a
+ * retry.
  */
 final class BookingReference {
 

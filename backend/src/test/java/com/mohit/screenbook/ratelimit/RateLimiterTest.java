@@ -32,11 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Against a real Redis, because the claim is about what a Lua script does
- * inside Redis, and a mock would only prove the mock.
- *
- * Every test uses its own key, so the container can be shared across the class
- * without one test's tokens leaking into another.
+ * Against a real Redis, because the claim is about what a Lua script does there and a mock would
+ * only prove the mock. Each test has its own key, so the container is shared.
  */
 @Testcontainers
 class RateLimiterTest {
@@ -54,12 +51,8 @@ class RateLimiterTest {
         limiter = limiterOn(REDIS.getHost(), REDIS.getMappedPort(6379));
     }
 
-    /*
-     * shareNativeConnection is off so every call gets its own connection.
-     * Left on, all threads would queue their commands down one connection and
-     * the concurrency test could pass even against a limiter that was not
-     * atomic. With separate connections, commands really do arrive together.
-     */
+    // shareNativeConnection is off so every call gets its own connection. Left on, threads queue
+    // down one connection and the concurrency test could pass against a non-atomic limiter.
     private static RateLimiter limiterOn(String host, int port) {
         return new RateLimiter(templateOn(host, port), METERS);
     }
@@ -77,7 +70,9 @@ class RateLimiterTest {
         return template;
     }
 
-    /** A clock the test can move, so "wait for the refusal to end" takes no time. */
+    /**
+     * A clock the test can move, so waiting for a refusal to end takes no time.
+     */
     private static final class MovableClock extends Clock {
         private long millis = 1_000_000;
 
@@ -107,10 +102,9 @@ class RateLimiterTest {
     }
 
     /**
-     * A refusal is remembered, so a refused caller costs Redis nothing until
-     * the wait is over. Proved by emptying the bucket behind the limiter's back:
-     * Redis would now say yes, and the limiter still says no, which can only be
-     * its own memory. Moving the clock past the wait then lets the call through.
+     * A refusal is remembered, so a refused caller costs Redis nothing until the wait ends. Proved
+     * by emptying the bucket behind the limiter's back: Redis would say yes, so a no can only be
+     * its memory. Moving the clock past the wait then lets it through.
      */
     @Test
     @DisplayName("a refusal is remembered locally until the wait is over")
@@ -152,7 +146,7 @@ class RateLimiterTest {
     @DisplayName("allows a burst up to capacity, then denies with a retry time")
     void allowsCapacityThenDenies() {
         String key = key();
-        // 0.1 a second: after the bucket empties, the next token is about ten seconds away.
+        // 0.1 a second: after the bucket empties the next token is about ten seconds away.
         for (int i = 0; i < 3; i++) {
             assertTrue(limiter.tryAcquire(key, 3, 0.1).allowed(), "request " + (i + 1));
         }
@@ -191,7 +185,7 @@ class RateLimiterTest {
     @DisplayName("a token comes back after the refill time")
     void refillsOverTime() throws Exception {
         String key = key();
-        // Five a second, so one token every 200 ms.
+        // Five a second, one token every 200 ms.
         assertTrue(limiter.tryAcquire(key, 1, 5).allowed());
         assertFalse(limiter.tryAcquire(key, 1, 5).allowed());
         Thread.sleep(300);

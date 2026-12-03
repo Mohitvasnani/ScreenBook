@@ -17,16 +17,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Road geometry from OpenRouteService. The only job here is to turn a snapped
- * origin and a cinema into a path, and to make every failure look the same to
- * the caller.
+ * Road geometry from OpenRouteService: turns a snapped origin and a cinema into a path, and makes
+ * every failure look the same to the caller.
  */
 @Service
 public class RoutingService {
 
     private static final Logger log = LoggerFactory.getLogger(RoutingService.class);
 
-    /** One bucket for the whole service: the quota belongs to the API key, not to a caller. */
+    /**
+     * One bucket for the whole service: the quota belongs to the API key, not a caller.
+     */
     private static final String PROVIDER_BUDGET = "rl:routing:provider";
     record OrsResponse(List<Feature> features) {}
     record Feature(Geometry geometry, Properties properties) {}
@@ -52,8 +53,8 @@ public class RoutingService {
                 .build();
     }
 
-    /* The key is the argument, so the controller has to snap before calling.
-       A call from inside this class would skip the cache. */
+    // The key is the argument, so the controller must snap before calling. A call from inside this
+    // class would skip the cache.
     @Cacheable("routes")
     public RouteResponse route(RouteKey key) {
         if (apiKey.isBlank()) {
@@ -62,10 +63,9 @@ public class RoutingService {
 
         CinemaDetail cinema = cinemas.detail(key.cinemaId());
 
-        /* The budget is spent here: after the checks that need no provider,
-           before the one call that does. A cache hit never reaches this line,
-           so only a request that would really cost a provider call counts.
-           A refusal throws, and @Cacheable does not cache an exception. */
+        // Spent after the checks that need no provider and before the one call that does, so only
+        // real provider calls count and cache hits never reach it. A refusal throws, and @Cacheable
+        // does not cache exceptions.
         RateLimiter.Decision decision = limiter.tryAcquire(
                 PROVIDER_BUDGET, budget.capacity(), budget.refillPerSecond());
         if (!decision.allowed()) {

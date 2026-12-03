@@ -11,9 +11,8 @@ import java.util.Optional;
 public interface SeatRepository extends JpaRepository<Seat, Long> {
 
     /**
-     * SELECT ... FOR UPDATE on one seat row. The name says so on purpose: a
-     * caller cannot take a lock by accident, because plain findById does not
-     * take one.
+     * SELECT ... FOR UPDATE on one seat row. A caller cannot take a lock by accident, because plain
+     * findById does not.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Seat s where s.id = :id")

@@ -44,22 +44,16 @@ public class BookingService {
     }
 
     /**
-     * Converts a hold into a booking, every seat on it or none.
-     *
-     * The state check below is the readable rule; it is not what makes this
-     * safe. Two requests can both read an ACTIVE hold before either writes.
-     * What makes it safe is @Version on the hold: the UPDATE carries
-     * AND version = ?, so the second writer affects zero rows and loses.
-     *
-     * Ownership is decided here rather than on the hold. A guest can hold
-     * seats, sign in, and confirm, and the booking is theirs: who you are at
-     * the moment you commit is what matters, not who you were while browsing.
+     * Converts a hold into a booking, every seat or none. The state check is the readable rule, not
+     * the safety. Two requests can both read an ACTIVE hold; @Version on the hold makes the second
+     * UPDATE affect zero rows and lose. Ownership is decided here: whoever is signed in at the
+     * moment of commit owns it, even if they held as a guest.
      */
     @Transactional
     public BookingResponse confirm(UUID holdId, UUID userId, String email) {
-                /* No account and no address leaves a booking nobody can be told
-           about. Checked first so a refused request touches nothing, and
-           here rather than in the controller so no caller can skip it. */
+                // No account and no address leaves a booking nobody can be told about. Checked
+                // first so a refused request touches nothing, and in the service so no caller can
+                // skip it.
         if (userId == null && Emails.normalise(email) == null) {
             throw new ValidationFailedException(
                     "An email address is required to book without an account.");
@@ -78,9 +72,7 @@ public class BookingService {
             throw new HoldExpiredException();
         }
 
-        /* Read inside this transaction: the hold's seats are a lazy collection
-           and spring.jpa.open-in-view=false closes the persistence context at
-           the transaction boundary. */
+        // Read inside this transaction: the seats are lazy and open-in-view is off.
         List<Long> seatIds = hold.getSeats().stream()
                 .map(HoldSeat::getSeatId)
                 .sorted()
@@ -92,11 +84,8 @@ public class BookingService {
                     "Hold %s references seats that do not exist".formatted(holdId));
         }
 
-               /* The prices come off the hold, never from the seat map. This is the
-           single change the whole wave is for. The map's price moves with
-           occupancy, so re-reading it here would charge a number the customer
-           never saw, and the seat map read above now exists only to supply the
-           currency and to prove the seats still exist. */
+               // Prices come off the hold, never the seat map, whose price moves with occupancy.
+               // Re-reading would charge a number the customer never saw.
         Map<Long, Integer> prices = hold.getSeats().stream()
                 .collect(Collectors.toMap(HoldSeat::getSeatId, HoldSeat::getPriceMinor));
 
@@ -108,24 +97,21 @@ public class BookingService {
                 BookingReference.generate(), userId, email, now);
 
         try {
-            /* saveAndFlush, not save. JPA would otherwise defer both statements
-               to commit, which happens after this method returns, and the
-               exceptions below could not be caught here at all. */
+            // saveAndFlush so the exceptions below can be caught here; plain save would defer to
+            // commit.
             holds.saveAndFlush(hold);
             bookings.saveAndFlush(booking);
         } catch (OptimisticLockingFailureException e) {
             throw new HoldAlreadyConvertedException(
                     "That hold has already been converted into a booking.");
         } catch (DataIntegrityViolationException e) {
-            /* UNIQUE (hold_id) on booking, or UNIQUE (showtime_id, seat_id) on
-               booking_seat. Reaching here means the version check was bypassed
-               somehow, so the database saved us. */
+            // UNIQUE (hold_id) or UNIQUE (showtime_id, seat_id). Reaching here means the version
+            // check was bypassed and the database saved us.
             throw new HoldAlreadyConvertedException(
                     "That hold has already been converted into a booking.");
         }
 
-        /* Published inside the transaction, delivered after it commits. A
-           rollback sends nothing. */
+        // Published inside the transaction, delivered after commit.
         events.publishEvent(new BookingConfirmed(booking.getReference(), userId, email));
 
         return bookingQuery.byReference(booking.getReference());
@@ -136,13 +122,17 @@ public class BookingService {
         return bookingQuery.byReference(reference);
     }
 
-    /** Screenings that have not started, soonest first. */
+    /**
+     * Screenings not yet started, soonest first.
+     */
     @Transactional(readOnly = true)
     public List<BookingResponse> upcomingForUser(UUID userId) {
         return bookingQuery.upcomingForUser(userId);
     }
 
-    /** Screenings that have started, most recent first. */
+    /**
+     * Screenings already started, most recent first.
+     */
     @Transactional(readOnly = true)
     public List<BookingResponse> pastForUser(UUID userId) {
         return bookingQuery.pastForUser(userId);

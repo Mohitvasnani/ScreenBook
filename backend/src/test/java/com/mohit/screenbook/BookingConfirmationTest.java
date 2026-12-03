@@ -29,12 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The confirmation goes to the right address and a dead provider cannot touch
- * the booking. The send is asynchronous, so the mailer counts a latch down
- * when it is called and the tests wait on that instead of sleeping.
- *
- * Not @Transactional, like the other service-level tests: the listener only
- * fires after a real commit.
+ * The confirmation goes to the right address and a dead provider cannot touch the booking. The send
+ * is async, so the mailer counts a latch down and the tests wait on it. Not @Transactional: the
+ * listener only fires after a real commit.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

@@ -5,8 +5,7 @@ import org.springframework.http.HttpStatus;
 import java.util.Map;
 
 /**
- * A 429. Carries how long to wait, both in the body and, through the handler,
- * in the Retry-After header that well behaved clients read.
+ * A 429. Carries the wait, in the body and in Retry-After.
  */
 public class RateLimitedException extends ApiException {
 

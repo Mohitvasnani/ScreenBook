@@ -19,12 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Film search and the filmId filter on the cinema list.
- *
- * Asserted by property, not by title lists. The films come from the migrations
- * and the ingestion, so a test that named which films a country has would
- * break the day a migration adds one. Each test says what must be true of
- * whatever comes back.
+ * Film search and the filmId filter. Asserted by property, not by title lists, because films come
+ * from migrations and ingestion and a named list would break when one is added.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -51,8 +47,7 @@ class FilmSearchTest {
     }
 
     /**
-     * The escaping, as an assertion. Unescaped, "%%" is two wildcards and
-     * matches every title in the table.
+     * The escaping: unescaped, "%%" is two wildcards and matches every title.
      */
     @Test
     @DisplayName("LIKE wildcards typed by the viewer are literal characters")

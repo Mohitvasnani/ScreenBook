@@ -15,18 +15,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Brevo's transactional email API.
- *
- * Chosen over SendGrid for one reason: single sender verification, so a
- * verified address is enough and no DNS records or owned domain are needed.
- * That is the difference between shipping this today and waiting on a domain.
- *
- * textContent rather than htmlContent, which is what Brevo's own docs
- * recommend for messages like this. There is nothing to lay out, and plain
- * text has no markup to escape a token into.
- *
- * Selected only when screenbook.mail.provider is brevo. LoggingMailer is the
- * default, so a fresh clone needs no account anywhere.
+ * Brevo's transactional email API, chosen over SendGrid because single sender verification needs no
+ * owned domain or DNS records. textContent, not htmlContent: nothing to lay out, and plain text has
+ * no markup to escape a token into. Used only when screenbook.mail.provider is brevo; LoggingMailer
+ * is the default.
  */
 @Component
 @ConditionalOnProperty(name = "screenbook.mail.provider", havingValue = "brevo")
@@ -36,8 +28,7 @@ public class BrevoMailer implements Mailer {
 
     private static final String SEND_URL = "https://api.brevo.com/v3/smtp/email";
 
-    /* VV prints the zone id, so the time is never ambiguous between
-       the two markets. */
+    // VV prints the zone id, so the time is unambiguous across the two markets.
     private static final DateTimeFormatter WHEN =
             DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm (VV)", Locale.UK);
 
@@ -52,22 +43,15 @@ public class BrevoMailer implements Mailer {
                 @Value("${screenbook.mail.brevo.sender-name}") String senderName,
                 @Value("${screenbook.reset.ttl-minutes}") long ttlMinutes) {
 
-        /* Checked here rather than left to fail at send time. A send failure
-           propagates to the caller, and the first request to send mail would be
-           the only thing to reveal a missing key. A misconfigured provider
-           should be loud at startup. */
+        // Checked at startup so a misconfigured provider is loud, not discovered by the first send.
         if (apiKey.isBlank() || senderEmail.isBlank()) {
             throw new IllegalStateException(
                     "BREVO_API_KEY and BREVO_SENDER_EMAIL are required when "
                             + "MAIL_PROVIDER is brevo");
         }
 
-        /* The builder comes from Boot, so spring.http.client.* timeouts apply.
-           The key goes on the builder rather than per call: there is one
-           endpoint and it is needed every time.
-
-           Note it must be a v3 API key from the API Keys tab. An SMTP key
-           looks similar and is rejected. */
+        // The builder comes from Boot, so spring.http.client.* timeouts apply. Must be a v3 API
+        // key; an SMTP key looks similar and is rejected.
         this.http = builder
                 .baseUrl(SEND_URL)
                 .defaultHeader("api-key", apiKey)
@@ -90,9 +74,7 @@ public class BrevoMailer implements Mailer {
                 confirmationText(booking), "Booking confirmation");
     }
 
-    /* Any failure propagates, and each caller decides what a failure means.
-       Keeping that out of here is what leaves this transport honest about
-       whether it worked. */
+    // Failures propagate and each caller decides what they mean.
     private void send(String toEmail, String subject, String textContent, String kind) {
         Map<String, Object> body = Map.of(
                 "sender", Map.of("name", senderName, "email", senderEmail),
@@ -105,17 +87,13 @@ public class BrevoMailer implements Mailer {
                 .retrieve()
                 .body(Map.class);
 
-        /* Brevo returns a messageId, which is the only handle on the message
-           afterwards. Logged without the recipient, so the logs do not
-           become a list of real users. */
+        // The messageId is the only handle on the message afterwards. Logged without the recipient.
         log.info("{} mail accepted by Brevo, messageId {}", kind,
                 response == null ? "unknown" : response.get("messageId"));
     }
 
-    /* The lifetime comes from config rather than being written into the copy,
-       for the same reason the lead-time rule builds its label from its
-       threshold: a message that claims thirty minutes while the setting says
-       ten is a lie nobody notices. */
+    // The lifetime comes from config, so the copy cannot claim thirty minutes while the setting
+    // says ten.
     private String text(String resetLink) {
         return """
                 Someone asked to reset the password on your ScreenBook account.
@@ -150,8 +128,7 @@ public class BrevoMailer implements Mailer {
                 b.reference(), b.link());
     }
 
-    /* Minor units to a plain amount, using the currency's own number of
-       decimals. */
+    // Minor units to a plain amount, using the currency's own decimals.
     private static String money(int minor, String currency) {
         int digits = Currency.getInstance(currency).getDefaultFractionDigits();
         return currency + " " + BigDecimal.valueOf(minor, digits).toPlainString();

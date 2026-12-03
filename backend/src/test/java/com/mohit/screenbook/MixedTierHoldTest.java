@@ -25,17 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What a hold costs when its seats are in more than one tier.
- *
- * Before item 8 a hold covered one row, so one tier, so one base price. Once
- * that rule went, pricing the whole hold off the first seat would have charged
- * every seat at the first seat's tier. These tests pin the replacement: one
- * group per tier, each priced from its own listed price, each summing exactly.
- *
- * Not @Transactional, for the same reason HoldRulesTest is not: the services
- * open their own transactions, and a rollback at the end would hide whether
- * anything was written. Every test takes fresh seats from the availability
- * view, which already excludes what an earlier test held.
+ * What a hold costs across more than one tier. Once holds could span tiers, pricing off the first
+ * seat would charge every seat at its tier. These pin the replacement: one group per tier, each
+ * from its own listed price, each summing exactly. Not @Transactional, like HoldRulesTest.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -58,9 +50,8 @@ class MixedTierHoldTest {
 
         assertEquals(2, hold.pricingGroups().size(), "one group per tier");
 
-        /* The point of the whole change. Two tiers have two listed prices, so
-           a hold that priced everything off the first seat would put the same
-           base on both groups. */
+        // Two tiers have two listed prices, so a hold priced off the first seat would put one base
+        // on both groups.
         assertNotEquals(
                 hold.pricingGroups().get(0).baseMinor(),
                 hold.pricingGroups().get(1).baseMinor(),
@@ -129,10 +120,8 @@ class MixedTierHoldTest {
     }
 
     /**
-     * The composite foreign key (hold_id, tier) is what stops a rule line
-     * naming a tier its hold does not have. Tested in SQL, not through the
-     * service, because the service can only ever write consistent rows and the
-     * constraint is for the day something else does not.
+     * The composite foreign key (hold_id, tier) stops a rule line naming a tier its hold lacks.
+     * Tested in SQL, since the service only writes consistent rows.
      */
     @Test
     @DisplayName("a rule line cannot name a tier its hold does not have")
@@ -164,7 +153,6 @@ class MixedTierHoldTest {
                         .update());
     }
 
-    /* ------------------------------------------------------------- fixtures */
 
     private record TierSeat(long showtimeId, String tier, long seatId) {
     }
@@ -189,13 +177,8 @@ class MixedTierHoldTest {
     }
 
     /**
-     * One free seat per tier, all in one upcoming showtime that has at least
-     * two tiers with something free. The CTE picks the showtime; the outer
-     * query takes the lowest free seat id in each of its tiers.
-     *
-     * Every test calls this fresh. Earlier tests hold seats and the view
-     * excludes those, so each lands on different seats rather than fighting
-     * over the same two.
+     * One free seat per tier in one upcoming showtime with at least two free tiers. Each call gets
+     * different seats because held ones leave the view.
      */
     private List<TierSeat> oneSeatPerTier() {
         return jdbc.sql("""

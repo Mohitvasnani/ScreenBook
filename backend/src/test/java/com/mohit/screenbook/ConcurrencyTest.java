@@ -37,15 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Deliberately NOT annotated @Transactional. A transaction on the test would
- * wrap everything, the service calls would join it instead of opening their
- * own, every thread would share one connection, and there would be no
- * concurrency left to test. The rollback at the end would then hide the fact
- * that nothing was proved.
- *
- * So these tests leave rows behind. That is fine: the container is thrown away
- * when the run ends, and every test picks fresh seats from the availability
- * view, which already excludes anything an earlier test claimed.
+ * Deliberately not @Transactional. A test transaction would make every thread share one connection
+ * and leave nothing concurrent to test, and its rollback would hide that nothing was proved. Rows
+ * are left behind; the container is thrown away, and each test picks fresh seats from the
+ * availability view.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -53,14 +48,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ConcurrencyTest {
 
     /**
-     * Eight, not eighty. Each contender holds a connection while it blocks on
-     * the seat lock, and Hikari's default pool is ten. Ask for more contenders
-     * than connections and the test hangs on the pool rather than proving
-     * anything, which is itself the honest limitation of a pessimistic lock.
+     * Eight, not eighty: each contender holds a connection while blocked on the seat lock and
+     * Hikari's default pool is ten. More would hang on the pool, the honest limit of a pessimistic
+     * lock.
      */
     private static final int CONTENDERS = 8;
 
-    /** Any valid address. These tests are about the seat, not the owner. */
+    /**
+     * Any valid address. These tests are about the seat, not the owner.
+     */
     private static final String GUEST_EMAIL = "guest@example.com";
 
     @Autowired
@@ -122,21 +118,11 @@ class ConcurrencyTest {
     }
 
     /**
-     * The reason sorted lock acquisition exists.
-     *
-     * Two requests want the same two seats in opposite orders. Locking in the
-     * order asked, each would take one seat and then wait for the other, and
-     * Postgres would break the cycle a second later by killing one transaction
-     * with SQLSTATE 40P01, which Spring surfaces as CannotAcquireLockException.
-     *
-     * Claiming in ascending seat id order makes that cycle unformable: the
-     * second request blocks on the lower seat before it holds anything, so it
-     * is waiting on a transaction that is waiting on nobody. One request wins
-     * outright and the other gets a clean 409.
-     *
-     * To see this test earn its keep, delete the .sorted() in HoldService.claim
-     * and run it again. A concurrency test you have never watched fail is a
-     * test you cannot trust.
+     * Why locks are taken in sorted order. Two requests want the same two seats in opposite orders;
+     * taken as asked, each holds one and waits for the other, and Postgres kills one with 40P01
+     * (CannotAcquireLockException). Ascending order makes the cycle unformable. One wins, the other
+     * gets a clean 409. To see this test earn its keep, delete .sorted() in HoldService.claim and
+     * rerun.
      */
     @Test
     @DisplayName("opposite claim orders on the same seats do not deadlock")
@@ -160,12 +146,8 @@ class ConcurrencyTest {
     }
 
     /**
-     * All or nothing. One seat of the two is already held, so the claim fails,
-     * and the seat that WAS free must still be free afterwards.
-     *
-     * This is the half of the contract that a 409 alone does not prove: the
-     * request could have failed while still having written a row for the seat
-     * it did get.
+     * All or nothing. One of two seats is held, so the claim fails, and the free one must still be
+     * free. A 409 alone does not prove the request wrote nothing.
      */
     @Test
     @DisplayName("a claim that loses one seat claims none of them")
@@ -193,10 +175,8 @@ class ConcurrencyTest {
     }
 
     /**
-     * The happy path, which is also the only thing that proves the element
-     * collection actually writes rows. If HoldSeat were mapped wrongly this
-     * would pass its assertions on the response and still leave hold_seat
-     * empty, so the row count is checked directly.
+     * The happy path, and the only proof the element collection writes rows: hold_seat is counted
+     * directly.
      */
     @Test
     @DisplayName("a three seat claim writes one hold with three seats")
@@ -216,8 +196,7 @@ class ConcurrencyTest {
                 "hold_seat should contain one row per seat");
     }
     /**
-     * The point of the whole mechanism: a client that retries because it never
-     * saw the first response gets the original booking back, not a 409.
+     * A client that retries after missing the first response gets the original booking, not a 409.
      */
     @Test
     @DisplayName("confirming twice with one idempotency key returns the same booking")
@@ -236,9 +215,8 @@ class ConcurrencyTest {
     }
 
     /**
-     * Without the key, the second confirmation is a 409. That is correct and
-     * unhelpful, and it is the behaviour the key exists to improve on, so it is
-     * worth pinning down next to the replay test.
+     * Without the key the second confirmation is a 409. Pinned next to the replay test as the
+     * behaviour the key improves on.
      */
     @Test
     @DisplayName("confirming twice without a key is still a conflict")
@@ -253,8 +231,7 @@ class ConcurrencyTest {
     }
 
     /**
-     * A key reused for a different hold is a client bug, so it is reported
-     * rather than quietly replaying a booking the caller did not ask about.
+     * A key reused for a different hold is a client bug, so it is reported and not replayed.
      */
     @Test
     @DisplayName("reusing a key for a different hold is rejected")
@@ -273,13 +250,9 @@ class ConcurrencyTest {
     }
 
     /**
-     * The ordering test. Two retries arriving together must not both do the
-     * work: the key is claimed before the booking runs, so one proceeds and the
-     * other either replays or is told the first is in flight. What must never
-     * happen is two different booking references.
-     *
-     * Both outcomes are legitimate and which one you get depends on timing, so
-     * the assertion is on what cannot happen rather than on which branch won.
+     * Two simultaneous retries must not both do the work: one proceeds and the other replays or is
+     * told the first is in flight. Which branch wins depends on timing, so the assertion is on what
+     * cannot happen: two different references.
      */
     @Test
     @DisplayName("two simultaneous confirmations with one key never produce two bookings")
@@ -307,7 +280,6 @@ class ConcurrencyTest {
                 "the database should contain exactly one booked seat");
     }
 
-    /* ------------------------------------------------------------- plumbing */
 
     private String attemptClaim(long showtimeId, List<Long> seatIds) {
         try {
@@ -316,24 +288,22 @@ class ConcurrencyTest {
         } catch (SeatsUnavailableException e) {
             return "LOST";
         } catch (CannotAcquireLockException e) {
-            /* Caught and named rather than allowed to propagate, so a failure
-               reads as "deadlocked" instead of as a stack trace. */
+            // Caught and named, so a failure reads as "deadlocked" and not a stack trace.
             return "DEADLOCK";
         }
     }
 
     /**
-     * Runs the same task on n threads released at the same instant.
-     *
-     * The barrier is the whole point. Without it the threads start whenever the
-     * pool gets round to them, which can be far enough apart that they never
-     * overlap, and then the test passes without having tested anything.
+     * Runs the same task on n threads released together. The barrier matters: without it the
+     * threads may never overlap and the test proves nothing.
      */
     private <T> List<T> runTogether(int n, Callable<T> task) throws Exception {
         return runTogether(Collections.nCopies(n, task));
     }
 
-    /** Different tasks on one start line, for races between unlike requests. */
+    /**
+     * Different tasks on one start line, for races between unlike requests.
+     */
     private <T> List<T> runTogether(List<Callable<T>> tasks) throws Exception {
         CyclicBarrier startLine = new CyclicBarrier(tasks.size());
         ExecutorService pool = Executors.newFixedThreadPool(tasks.size());
@@ -347,9 +317,8 @@ class ConcurrencyTest {
             }
             List<T> results = new ArrayList<>();
             for (Future<T> future : futures) {
-                /* get() rethrows anything the task threw other than the ones
-                   caught above, so an unexpected failure fails the test loudly
-                   instead of being counted as a loss. */
+                // get() rethrows anything not caught above, so an unexpected failure fails loudly
+                // instead of counting as a loss.
                 results.add(future.get(30, TimeUnit.SECONDS));
             }
             return results;
@@ -376,23 +345,13 @@ class ConcurrencyTest {
     }
 
     /**
-     * Several available seats in the SAME showtime, ordered by seat id, so a
-     * test can ask for them in ascending or descending order deliberately.
-     * The subquery picks a showtime that has enough of them rather than
-     * assuming the first one does.
+     * Several available seats in one showtime, ordered by id, so a test can ask in ascending or
+     * descending order. The subquery picks a showtime with enough free seats.
      */
     /**
-     * N consecutive available seats in one row, which is what the adjacency
-     * rule now requires of any multi-seat claim.
-     *
-     * The CTE is the standard "gaps and islands" trick: within a row ordered by
-     * seat number, seat_number minus row_number() is constant across a run of
-     * consecutive seats and changes at every gap, so grouping by it groups by
-     * run. HAVING then keeps only runs long enough to use.
-     *
-     * Every caller gets a fresh one. Earlier tests hold seats, those drop out
-     * of the availability view, so each test lands on a different run rather
-     * than fighting over one.
+     * N consecutive free seats in one row. The CTE is the gaps-and-islands trick: seat_number minus
+     * row_number() is constant across a run, so grouping by it groups by run, and HAVING keeps runs
+     * long enough. Each call gets a fresh run because held seats drop out of the view.
      */
     private List<Target> availableSeatsInOneShowtime(int howMany) {
         List<Long> seatIds = jdbc.sql("""
@@ -427,7 +386,9 @@ class ConcurrencyTest {
                 .toList();
     }
 
-    /** The run query groups by showtime, so every seat in it shares this one. */
+    /**
+     * The run query groups by showtime, so every seat in it shares this one.
+     */
     private long showtimeOf(long seatId) {
         return jdbc.sql("""
                                                SELECT sa.showtime_id
@@ -444,7 +405,9 @@ class ConcurrencyTest {
                 .single();
     }
 
-    /** Live holds covering one seat. Joins the child, since the seat lives there now. */
+    /**
+     * Live holds covering one seat, via the child table.
+     */
     private int liveHolds(long showtimeId, long seatId) {
         return jdbc.sql("""
                         SELECT count(*)

@@ -32,9 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The routing endpoint against a fake provider. The provider is a real HTTP
- * server on a random port, so the real client, the real cache proxy and the
- * real failure mapping all run. Only the third party is fake.
+ * The routing endpoint against a fake provider. It is a real HTTP server on a random port, so the
+ * real client, cache proxy and failure mapping run. Only the third party is fake.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest

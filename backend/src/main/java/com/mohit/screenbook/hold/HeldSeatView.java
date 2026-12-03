@@ -1,8 +1,8 @@
 package com.mohit.screenbook.hold;
 
 /**
- * One seat on a hold, as the API reports it. Field names are the JSON keys, so
- * this file and docs/api-contract.md have to agree.
+ * One seat on a hold, as the API reports it. Field names are the JSON keys and must agree with
+ * docs/api-contract.md.
  */
 public record HeldSeatView(
         long seatId,

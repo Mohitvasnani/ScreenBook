@@ -1,9 +1,8 @@
 package com.mohit.screenbook.common;
 
 /**
- * The problem type URIs from docs/api-contract.md. Clients branch on the last
- * segment of these rather than on the prose in "detail", which is why each
- * case needs a stable identifier of its own.
+ * Problem type URIs from docs/api-contract.md. Clients branch on the last segment, not on the prose
+ * in detail.
  */
 public final class Problems {
 

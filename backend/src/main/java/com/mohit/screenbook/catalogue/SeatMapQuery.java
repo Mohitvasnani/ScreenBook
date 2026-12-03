@@ -11,11 +11,8 @@ import java.util.List;
 @Repository
 public class SeatMapQuery {
 
-    /* base_price_minor since V12: the seat's listed price, before any demand
-       rule touches it. It lands in SeatView.priceMinor, which is still the
-       final price as far as the API is concerned, because no rules exist yet.
-       When they do, the rules are applied between this query and the response,
-       and that is the step that makes the two names mean different things. */
+    // base_price_minor is the listed price before any rule applies. Rules are applied between this
+    // query and the response.
     private static final String SEAT_MAP = """
             SELECT seat_id, row_label, seat_number, status,
                    tier, tier_name, base_price_minor, currency
@@ -33,25 +30,9 @@ public class SeatMapQuery {
             ORDER BY row_label, seat_number
             """;
 
-    /* The room's shape, which is a fact about the screen and not about any
-       seat in it. Its own read, deliberately, and not the two cheaper places
-       it could have gone.
-
-       Not a column on seat_availability: a two element array would repeat on
-       all 120 to 224 rows of every seat map to say one thing about the room.
-
-       Not a field on ShowtimePricingInputs, even though that query already
-       joins screen since the timezone change and this would therefore be free.
-       That record is named for what the pricing rules need, aisle layout is
-       not pricing, and a record whose name stops describing its contents is
-       how this starts drifting.
-
-       Both joins here are primary key lookups and this runs on a read-only
-       path with no locks held, so the extra round trip is the cheapest of the
-       options that keep the names honest. If a third screen-level fact ever
-       appears, that is the moment to widen ShowtimePricingInputs into a
-       general "facts about this screening" read and collapse the two. One
-       field does not justify a rename across three call sites. */
+    // The room's shape, read on its own rather than stored on seat_availability (repeated on every
+    // row) or on ShowtimePricingInputs (aisles are not pricing). Both joins are primary key lookups
+    // on a read-only path.
     private static final String SCREEN_LAYOUT = """
             SELECT sc.aisle_after AS aisle_after
             FROM showtime st
@@ -75,9 +56,8 @@ public class SeatMapQuery {
                 .query(SeatMapQuery::toSeatView)
                 .list();
 
-        /* An empty list is ambiguous: either no such showtime, or a real
-           showtime whose screen has no seats. Only then is a second query
-           worth paying for. */
+        // An empty list is ambiguous: no such showtime, or a screen with no seats. Only then is a
+        // second query worth paying for.
         if (seats.isEmpty() && !showtimeExists(showtimeId)) {
             throw new NotFoundException("No showtime with id %d.".formatted(showtimeId));
         }
@@ -85,18 +65,8 @@ public class SeatMapQuery {
     }
 
     /**
-     * The seat numbers after which this screening's room has a gangway, as
-     * V18 wrote them: {5} is one aisle down the middle of a ten wide room,
-     * {3,9} is the 3 | 6 | 3 room, {4,12} a sixteen wide hall.
-     *
-     * The raw positions, not the blocks they imply, for the reason on
-     * SCREEN_LAYOUT above.
-     *
-     * The 404 here is unreachable from SeatMapService, which calls rowsFor
-     * first and that already answers it. It stays because this method is
-     * public and the next caller has no such guarantee, and an empty Optional
-     * silently becoming an aisle-less room would be the worst available
-     * failure.
+     * The seat numbers after which the room has a gangway, as V18 wrote them. Raw positions, not
+     * blocks. The 404 is unreachable from SeatMapService but stays because this method is public.
      */
     @Transactional(readOnly = true)
     public List<Integer> layoutFor(long showtimeId) {
@@ -109,19 +79,9 @@ public class SeatMapQuery {
     }
 
     /**
-     * Several seats at once, with their status and listed price. One query
-     * rather than one per seat, and ordered for display, so the claim path
-     * gets its availability check and its response data from the same read.
-     *
-     * No @Transactional, deliberately: this runs inside the claim transaction,
-     * after it has locked the seat rows, and must read what that transaction
-     * can see. Opening its own transaction would read outside the lock and the
-     * lock would protect nothing.
-     *
-     * Fewer rows than seat ids means a seat that is not in this showtime's
-     * screen. The caller decides what that is: in HoldService it is a 404,
-     * because a seat that was never there is a different mistake from a seat
-     * that has gone.
+     * Several seats with status and listed price in one query. No @Transactional on purpose: it
+     * runs inside the claim transaction and must read what that transaction sees. Fewer rows than
+     * ids means a seat not in this screen, which HoldService treats as a 404.
      */
     public List<SeatView> seatsByIds(long showtimeId, Collection<Long> seatIds) {
         return jdbc.sql(SEATS_BY_ID)
@@ -131,8 +91,7 @@ public class SeatMapQuery {
                 .list();
     }
 
-    /* One row mapper, not three copies. The three-copy version was already a
-       smell and became a liability the moment the price column was renamed. */
+    // One row mapper for all three queries.
     private static SeatView toSeatView(java.sql.ResultSet rs, int rowNum)
             throws java.sql.SQLException {
         return new SeatView(
@@ -146,15 +105,8 @@ public class SeatMapQuery {
                 rs.getString("currency"));
     }
 
-    /* A Postgres int[] does not arrive as an int[]. getArray gives a
-       java.sql.Array whose own getArray is declared to return Object, and for
-       an integer column the driver boxes it to Integer[]. The cast cannot be
-       avoided, which is why this is a method and not a lambda body.
-
-       Nothing is guarded. aisle_after is NOT NULL and a null element inside it
-       is data that cannot legitimately exist, so both throw here rather than
-       quietly producing a room with no aisles, which would render as a wrong
-       seat map that nobody would question. */
+    // A Postgres int[] arrives as a java.sql.Array whose getArray returns Object, so the cast is
+    // unavoidable. Null elements throw rather than render a room with no aisles.
     private static List<Integer> toAisles(java.sql.Array array)
             throws java.sql.SQLException {
         return List.of((Integer[]) array.getArray());

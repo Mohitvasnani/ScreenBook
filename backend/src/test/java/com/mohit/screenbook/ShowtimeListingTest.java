@@ -23,17 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The listing is scoped to one cinema.
- *
- * No @Transactional. These only read, so there is nothing to roll back, and
- * adding one would wrap the service's own read-only transaction in a second
- * one for no reason.
- *
- * The test data comes from the migrations, not from this class. V13 seeds a
- * week of screenings relative to now() and V18 attaches V3's four screens to
- * Cinepolis Jaipur, so in a fresh container exactly one cinema has screenings
- * and the other 129 have none. That is the shape these tests need and it costs
- * no setup.
+ * The listing is scoped to one cinema. Read-only, so no @Transactional. Data comes from migrations:
+ * V13 seeds a week of screenings and V18 attaches V3's four screens to Cinepolis Jaipur, so in a
+ * fresh container exactly one cinema has screenings and the other 129 have none.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -47,9 +39,8 @@ class ShowtimeListingTest {
     JdbcClient jdbc;
 
     /**
-     * The reason the parameter was added. Before it, this endpoint returned the
-     * twelve soonest screenings anywhere, which with the seeder running means
-     * four buildings in two countries.
+     * Before the parameter, this returned the twelve soonest screenings anywhere, which with the
+     * seeder on meant four buildings in two countries.
      */
     @Test
     @DisplayName("a listing contains only the screenings at the cinema asked for")
@@ -63,10 +54,8 @@ class ShowtimeListingTest {
         assertTrue(listing.stream().allMatch(summary -> summary.cinemaId() == cinemaId),
                 "a row reported a cinema other than the one asked for");
 
-        /* The screen names are the check, because screen is the table the
-           filter actually runs against. V3 named Cinepolis's four screens
-           Screen 1 to Screen 4 and every generated screen elsewhere is named
-           the same way, so names alone would not prove scoping. Ids do. */
+        // Screen ids are the check, since names are the same everywhere (Screen 1 to 4) and would
+        // not prove scoping.
         List<Long> screenIdsHere = jdbc.sql("SELECT id FROM screen WHERE cinema_id = :cinemaId")
                 .param("cinemaId", cinemaId)
                 .query(Long.class)
@@ -86,10 +75,9 @@ class ShowtimeListingTest {
     }
 
     /**
-     * The currency bug this wave hit three times, as an assertion rather than a
-     * comment. An Indian cinema's prices must come off the INR ladder, and the
-     * INR ladder's cheapest row is 20000 paise against the GBP ladder's 900
-     * pence, so a wrong join is visible in the number itself.
+     * The currency bug that recurred during development. An Indian cinema's prices must come off the INR
+     * ladder, whose cheapest row is 20000 paise against 900 pence, so a wrong join shows in the
+     * number.
      */
     @Test
     @DisplayName("an Indian cinema is priced in rupees")
@@ -119,17 +107,10 @@ class ShowtimeListingTest {
     }
 
     /**
-     * The branch that makes the 404 worth its extra query. A real cinema with
-     * nothing on is an empty list, not a 404, and only the second query can
-     * tell the two apart.
-     *
-     * Found by predicate rather than by name. The point is "a cinema that
-     * exists and has no screenings", and NOT EXISTS says exactly that, so this
-     * cannot pass vacuously against a cinema that quietly acquired a screening
-     * and cannot break when the ingestion adds rows. It used to ask for Odeon
-     * in Liverpool, which V25 turned into three cinemas: Paradise Street,
-     * Bromborough on the Wirral and one at Aintree, the last two tagged
-     * Liverpool because V25 assigns city by nearest centre.
+     * Why the 404 is worth its extra query: a real cinema with nothing on is an empty list, and
+     * only the second query tells the two apart. Found by NOT EXISTS, not by name, so it cannot
+     * pass vacuously or break on ingestion. It used to ask for Odeon in Liverpool, which V25 turned
+     * into three cinemas.
      */
     @Test
     @DisplayName("a real cinema with no screenings is an empty list, not a 404")
@@ -159,14 +140,9 @@ class ShowtimeListingTest {
     }
 
     /**
-     * The single read and the listing must describe the same screening, because
-     * the seat map page uses the first and the cinema page uses the second and a
-     * customer moves between them in one click.
-     *
-     * Field by field rather than record equality, deliberately. priceMinor is
-     * computed against the clock, so two reads a millisecond apart could in
-     * principle land either side of a lead-time boundary, and a test that fails
-     * once a year at 06:00 is worse than one that checks what it means to check.
+     * The single read and the listing must describe the same screening, since a customer moves
+     * between those pages in one click. Field by field, because priceMinor depends on the clock and
+     * a test that fails once a year at 06:00 is worse than one that checks what it means to.
      */
     @Test
     @DisplayName("a screening read on its own matches the same screening in a listing")
@@ -195,15 +171,9 @@ class ShowtimeListingTest {
     }
 
     /**
-     * The date selector's contract: a day means that calendar day on the
-     * cinema's own wall clock. Jaipur is UTC+5:30, so a 00:30 screening there is
-     * on the 5th while it is still the 4th in UTC, and a query that cut days at
-     * UTC midnight would put it on the wrong one. The assertion converts each
-     * row back into the cinema's zone for exactly that reason.
-     *
-     * The last day, not the first: today's list shrinks as slots pass, so a test
-     * comparing two reads of it could differ by a screening that started
-     * between the calls.
+     * A day means that calendar day on the cinema's wall clock. Jaipur is UTC+5:30, so a 00:30
+     * screening is the 5th there while still the 4th in UTC. Rows are converted back into the
+     * cinema's zone. The last day, not the first, since today's list shrinks as slots pass.
      */
     @Test
     @DisplayName("a day lists exactly the screenings on that date at the cinema")

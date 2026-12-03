@@ -6,15 +6,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Prints the link instead of sending it. Selected by default, so a fresh clone
- * runs the whole reset flow with no account anywhere: you read the link off
- * the console.
- *
- * matchIfMissing = true is deliberate. The failure mode of defaulting to a
- * real provider is sending mail from a developer's laptop; the failure mode of
- * defaulting to this is a production deployment that quietly sends nothing,
- * which is why the property is listed in docs/environment.md rather than left
- * to be discovered.
+ * Prints the link instead of sending it, so a fresh clone runs the whole reset flow with no
+ * account. matchIfMissing = true is deliberate: defaulting to a real provider would send mail from
+ * a developer's laptop. The cost is a production deploy that quietly sends nothing, which is why
+ * the property is listed in docs/environment.md.
  */
 @Component
 @ConditionalOnProperty(name = "screenbook.mail.provider", havingValue = "log",

@@ -3,9 +3,8 @@ package com.mohit.screenbook.common;
 import org.springframework.http.HttpStatus;
 
 /**
- * One exception for "no such account" and "wrong password" on purpose. Two
- * distinguishable answers would let anyone confirm which addresses are
- * registered by watching the status codes.
+ * One exception for unknown account and wrong password, so status codes do not reveal which
+ * addresses exist.
  */
 public class InvalidCredentialsException extends ApiException {
 

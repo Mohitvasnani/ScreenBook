@@ -12,12 +12,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Everything under /api/me requires a credential, so the Jwt here is never
- * null: an unauthenticated request is rejected before it reaches this class.
- *
- * The subject is the user id and nothing else is read from the token. The
- * profile comes from the database, so a changed display name is correct
- * immediately rather than fifteen minutes later when the token expires.
+ * Everything under /api/me requires a credential, so the Jwt is never null. Only the subject is
+ * read from the token; the profile comes from the database so a changed name is correct
+ * immediately.
  */
 @RestController
 @RequestMapping("/api/me")
@@ -36,13 +33,17 @@ public class MeController {
         return auth.me(userId(jwt));
     }
 
-    /** Not started yet, soonest first. Guest bookings never appear, even same-email ones. */
+    /**
+     * Not started yet, soonest first. Guest bookings never appear.
+     */
     @GetMapping("/bookings/upcoming")
     public List<BookingResponse> upcomingBookings(@AuthenticationPrincipal Jwt jwt) {
         return bookings.upcomingForUser(userId(jwt));
     }
 
-    /** Already started, most recent first. */
+    /**
+     * Already started, most recent first.
+     */
     @GetMapping("/bookings/past")
     public List<BookingResponse> pastBookings(@AuthenticationPrincipal Jwt jwt) {
         return bookings.pastForUser(userId(jwt));

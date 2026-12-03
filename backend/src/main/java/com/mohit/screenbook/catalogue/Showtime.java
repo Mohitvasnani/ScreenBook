@@ -10,20 +10,10 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Nothing reads this entity. It exists so that
- * spring.jpa.hibernate.ddl-auto=validate has something to check the showtime
- * table against at startup, which is exactly what caught the dropped column
- * when V12 ran. Every read goes through ShowtimeQuery in plain SQL, because
- * the list response is a join plus aggregates and matches no entity.
- *
- * No priceMinor since V12. A seat's price comes from hall_class_tier_price,
- * keyed on the screen's hall class and the seat's tier, so a price on the
- * screening as well would be a second place for the truth to live.
- *
- * No currency since V19, for the same reason one step further out. Currency is
- * a fact about the cinema, so it lives there and is reached through the screen.
- * A copy on the screening would be a second source of truth that can disagree
- * with the first.
+ * Nothing reads this entity. It exists so ddl-auto=validate can check the showtime table at
+ * startup. Reads go through ShowtimeQuery. No price or currency field: price comes from
+ * hall_class_tier_price and currency from the cinema, so a copy here would be a second source of
+ * truth.
  */
 @Entity
 @Table(name = "showtime")

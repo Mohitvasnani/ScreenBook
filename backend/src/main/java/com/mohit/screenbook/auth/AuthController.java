@@ -17,9 +17,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
 
 /**
- * Sessions live in cookies, never in the response body. A token the page can
- * read is a token an XSS bug can read, so nothing here returns one: the body
- * carries who you are, the headers carry the credential.
+ * Sessions live in cookies, never in a response body, so an XSS bug cannot read a token. The body
+ * says who you are, the headers carry the credential.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -52,17 +51,13 @@ public class AuthController {
     }
 
     /**
-     * 202 always, whatever happened. Accepted says "we have taken this and
-     * will act on it if there is anything to act on", which is exactly true
-     * and gives nothing away. A 404 for an unknown address would make this an
-     * account enumeration oracle.
+     * 202 always. A 404 for an unknown address would be an account enumeration oracle.
      */
 
 
     /**
-     * Returns the user as well as new cookies, so a client that has just
-     * started up can establish who it is in one request rather than refreshing
-     * and then asking.
+     * Returns the user as well as new cookies, so a client starting up learns who it is in one
+     * request.
      */
     @PostMapping("/refresh")
     public ResponseEntity<MeResponse> refresh(
@@ -71,14 +66,13 @@ public class AuthController {
 
         try {
             if (refreshToken == null || refreshToken.isBlank()) {
-                /* No cookie at all is the same answer as a bad one. Anything
-                   else would tell a caller whether a session had ever existed. */
+                // No cookie is the same answer as a bad one.
                 throw new InvalidRefreshTokenException();
             }
             return withSession(HttpStatus.OK, auth.refresh(refreshToken));
         } catch (InvalidRefreshTokenException e) {
-            /* The access cookie outlives its token, so after a failed
-               refresh it would be sent and rejected on every request. */
+            // The access cookie outlives its token, so after a failed refresh it would be sent and
+            // rejected on every request.
             response.addHeader(HttpHeaders.SET_COOKIE,
                     AuthCookies.clearAccess(secureCookies).toString());
             response.addHeader(HttpHeaders.SET_COOKIE,
@@ -88,8 +82,7 @@ public class AuthController {
     }
 
     /**
-     * 204 whether or not there was a session. Logging out when you are not
-     * logged in is not an error, the same way releasing a lapsed hold is not.
+     * 204 whether or not there was a session.
      */
     @PostMapping("/logout")
     public ResponseEntity<Void> logOut(
@@ -112,9 +105,8 @@ public class AuthController {
     }
 
     /**
-     * Clears the cookies as well as changing the password. Every session was
-     * just revoked, so whatever this browser is holding is already dead and
-     * leaving it in place only produces a confusing 401 on the next request.
+     * Clears the cookies too: every session was just revoked, so what the browser holds is already
+     * dead.
      */
     @PostMapping("/reset-password")
     public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {

@@ -17,42 +17,22 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * A token bucket per caller, kept in Redis.
- *
- * Each caller has a bucket that holds up to `capacity` tokens and refills at
- * `refillPerSecond`. A request takes one token. An empty bucket means no.
- * Capacity is how big a burst is tolerated, the refill rate is the sustained
- * rate, which is exactly the shape of a person clicking through a few routes.
- *
- * The whole read, refill, take and write runs as one Lua script. Redis runs a
- * script start to finish with nothing interleaved, so two simultaneous requests
- * cannot both read the same token count and both be let through, and a crash
- * cannot leave a half-written bucket.
- *
- * Fails open. If Redis cannot be reached the request is allowed and a warning
- * is logged: losing rate limiting for a while is a better failure than losing
- * bookings.
- *
- * A denial is remembered in this process for as long as Redis said to wait. A
- * caller hammering a refused endpoint then costs no Redis commands until a
- * token exists, which matters on Upstash, where each call to the script is five
- * commands against a monthly allowance. It can only refuse what Redis would
- * have refused: the wait is the time until the bucket holds a token again.
- * Each app instance remembers its own, so two instances may each ask Redis once.
+ * A token bucket per caller, kept in Redis. It holds up to capacity tokens and refills at
+ * refillPerSecond; a request takes one. Capacity is the tolerated burst, the refill rate the
+ * sustained rate. The read, refill, take and write run as one Lua script, so two simultaneous
+ * requests cannot read the same count and both pass, and a crash cannot leave a half-written
+ * bucket. Fails open: if Redis is unreachable the request is allowed and a warning logged, because
+ * losing rate limiting beats losing bookings. A denial is remembered in-process for as long as
+ * Redis said to wait, so hammering a refused endpoint costs no Redis calls.
  */
 @Component
 public class RateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
 
-    /*
-     * KEYS[1] is the bucket. ARGV[1] is capacity, ARGV[2] is tokens per second.
-     * Returns 0 if allowed, otherwise the whole seconds until a token exists.
-     *
-     * Time comes from Redis itself, not from the app, so two app instances can
-     * never disagree about the clock. A missing bucket is a full one, which is
-     * also why the key can safely expire once it would have refilled anyway.
-     */
+    // KEYS[1] is the bucket, ARGV[1] capacity, ARGV[2] tokens per second. Returns 0 if allowed,
+    // else whole seconds until a token exists. Time comes from Redis, so instances agree on the
+    // clock. A missing bucket is a full one, so the key can expire once it would have refilled.
     private static final String TOKEN_BUCKET = """
             local capacity = tonumber(ARGV[1])
             local refill = tonumber(ARGV[2])
@@ -92,13 +72,11 @@ public class RateLimiter {
     private final Counter deniedLocally;
     private final Counter unavailable;
 
-    /* Key to the epoch millisecond until which that caller is refused. Bounded,
-       so a stream of distinct keys cannot grow it without limit. Null when the
-       local check is off. */
+    // Caller key to the epoch millisecond until which it is refused. Bounded so distinct keys
+    // cannot grow it. Null when the local check is off.
     private final Cache<String, Long> refusals;
 
-    /* Without the local check, which is what the tests that count Redis calls
-       want. */
+    // Without the local check, for tests that count Redis calls.
     RateLimiter(StringRedisTemplate redis, MeterRegistry meters) {
         this(redis, meters, Clock.systemUTC(), false);
     }
@@ -122,14 +100,16 @@ public class RateLimiter {
                 : null;
     }
 
-    /* Tagged by outcome only. A key tag would grow with every caller. */
+    // Tagged by outcome only; a key tag would grow with every caller.
     private static Counter decisions(MeterRegistry meters, String outcome) {
         return Counter.builder("screenbook.ratelimit.decisions")
                 .tag("outcome", outcome)
                 .register(meters);
     }
 
-    /** What the limiter decided. retryAfterSeconds is 0 when allowed. */
+    /**
+     * retryAfterSeconds is 0 when allowed.
+     */
     public record Decision(boolean allowed, long retryAfterSeconds) {
         static final Decision PERMITTED = new Decision(true, 0);
 
@@ -139,8 +119,8 @@ public class RateLimiter {
     }
 
     public Decision tryAcquire(String key, int capacity, double refillPerSecond) {
-        /* A refill of zero would divide by zero in the script, and a capacity
-           below one could never allow anything. Both are bugs in the caller. */
+        // Zero refill would divide by zero in the script, and capacity below one could never allow
+        // anything.
         if (capacity < 1 || refillPerSecond <= 0) {
             throw new IllegalArgumentException(
                     "capacity must be at least 1 and refillPerSecond above 0");

@@ -5,13 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * No composition rules on the password, no required symbol or digit. Current
- * NIST guidance is that those push people toward Password1! and away from
- * length, which is the thing that actually matters.
- *
- * The 72 byte ceiling is not arbitrary: BCrypt ignores everything past 72, so
- * a longer password would have a silent dead tail and two passwords sharing a
- * prefix would both unlock the account. Rejecting is honest; truncating is not.
+ * No composition rules: NIST guidance is that they push people toward Password1! and away from
+ * length. 72 bytes is BCrypt's ceiling; it ignores the rest, so rejecting is honest and truncating
+ * is not.
  */
 public record SignupRequest(
         @NotBlank(message = "is required")

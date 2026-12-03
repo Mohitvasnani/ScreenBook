@@ -6,19 +6,9 @@ import jakarta.persistence.Embeddable;
 import java.util.Objects;
 
 /**
- * One line of the breakdown for one tier, frozen onto a hold.
- *
- * @Embeddable for the same reason HoldSeat is: no identity of its own, cannot
- * exist without its hold, and the table's primary key is
- * (hold_id, tier, code).
- *
- * tier is part of the key because a hold can span tiers and every tier gets
- * its own copy of each rule: the percentage is the same, the money is not.
- *
- * label is stored rather than looked up, because it is a snapshot of the
- * explanation the customer was shown. Rewording a band later must not change
- * why an old booking cost what it did, which is the same rule that copies the
- * price onto the booking instead of referencing it.
+ * One breakdown line for one tier, frozen onto a hold. Primary key (hold_id, tier, code). tier is
+ * in the key because each tier gets its own copy of each rule: same percentage, different money.
+ * label is stored, not looked up, because it is a snapshot of what the customer was shown.
  */
 @Embeddable
 public class HoldPriceRule {
@@ -42,8 +32,7 @@ public class HoldPriceRule {
     private int sortOrder;
 
     protected HoldPriceRule() {
-        // Hibernate builds instances by reflection and needs a no-arg
-        // constructor.
+        // Hibernate needs a no-arg constructor.
     }
 
     static HoldPriceRule of(String tier, String code, String label,
@@ -66,13 +55,9 @@ public class HoldPriceRule {
     public int getSortOrder() { return sortOrder; }
 
     /**
-     * Identity is (tier, code), because the table's primary key is
-     * (hold_id, tier, code). Leaving the tier out would make two tiers' lines
-     * for the same rule equal, so the Set would silently drop one. Including
-     * the amounts would let this Set hold two elements Postgres then rejects as
-     * duplicates, turning a bug that fails fast in memory into a constraint
-     * violation at flush time. Same reasoning as BookingSeat excluding its
-     * price.
+     * Identity is (tier, code), matching the primary key. Leaving tier out would make two tiers'
+     * lines equal and the Set would drop one; including amounts would allow duplicates Postgres
+     * rejects.
      */
     @Override
     public boolean equals(Object other) {

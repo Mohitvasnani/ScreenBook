@@ -6,11 +6,8 @@ import jakarta.persistence.Embeddable;
 import java.util.Objects;
 
 /**
- * One seat on a booking, with what it actually cost.
- *
- * @Embeddable for the same reason HoldSeat is: no identity of its own, cannot
- * exist without its booking, nothing points at one, and the table's primary
- * key is (booking_id, seat_id).
+ * One seat on a booking, with what it cost. @Embeddable for the same reason as HoldSeat: no
+ * identity of its own, and the primary key is (booking_id, seat_id).
  */
 @Embeddable
 public class BookingSeat {
@@ -19,27 +16,22 @@ public class BookingSeat {
     private Long seatId;
 
     /**
-     * The parent's showtime, copied down so booking_seat can carry
-     * UNIQUE (showtime_id, seat_id). That constraint is the one line the whole
-     * project rests on: two people cannot both own the same seat at the same
-     * screening. The composite foreign key on (booking_id, showtime_id) is
-     * what keeps this copy honest.
+     * The parent's showtime, copied down so booking_seat can carry UNIQUE (showtime_id, seat_id).
+     * That constraint is the line the project rests on: two people cannot own the same seat at the
+     * same screening. The composite foreign key keeps the copy honest.
      */
     @Column(name = "showtime_id", nullable = false, updatable = false)
     private Long showtimeId;
 
     /**
-     * What was charged for this seat, recorded rather than referenced, so a
-     * later price change does not rewrite history. No total is stored
-     * anywhere: the total is the sum of these, which cannot disagree with its
-     * own lines.
+     * What was charged, recorded rather than referenced, so a later price change does not rewrite
+     * history.
      */
     @Column(name = "price_paid_minor", nullable = false, updatable = false)
     private int pricePaidMinor;
 
     protected BookingSeat() {
-        // Hibernate builds instances by reflection and needs a no-arg
-        // constructor.
+        // Hibernate needs a no-arg constructor.
     }
 
     static BookingSeat of(Long seatId, Long showtimeId, int pricePaidMinor) {
@@ -56,14 +48,9 @@ public class BookingSeat {
     Long getShowtimeId() { return showtimeId; }
 
     /**
-     * Identity is (seat, showtime), deliberately excluding the price.
-     *
-     * Those two are what the table's primary key and unique constraint are
-     * built on, so two elements that agree on them are the same row as far as
-     * the database is concerned. Including the price would let this Set hold
-     * two elements Postgres then rejects as duplicates, turning a bug that
-     * fails fast in memory into one that fails at flush time with a constraint
-     * violation.
+     * Identity is (seat, showtime), excluding price, matching the primary key and unique
+     * constraint. Including the price would let the Set hold two elements Postgres rejects as
+     * duplicates at flush time.
      */
     @Override
     public boolean equals(Object other) {

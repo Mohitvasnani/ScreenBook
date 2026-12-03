@@ -17,12 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The rules about WHICH seats may be held together, as opposed to the
- * concurrency rules about who gets them. Same context configuration as
- * ConcurrencyTest, so Spring reuses the one it already started.
- *
- * Not @Transactional, for the same reason: these call the service, which opens
- * its own transactions. Rows are left behind and the container is thrown away.
+ * Which seats may be held together, as opposed to who gets them. Same context as ConcurrencyTest,
+ * so Spring reuses it. Not @Transactional: the service opens its own transactions.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -46,9 +42,8 @@ class HoldRulesTest {
     }
 
     /**
-     * Seats 3 and 4 have a walking aisle between them. The rule counts them as
-     * neighbours on purpose: the alternative confines any group of four or more
-     * to the six-wide centre block.
+     * Seats 3 and 4 have an aisle between them and count as neighbours on purpose, or any group of
+     * four or more would be confined to the centre block.
      */
     @Test
     @DisplayName("an aisle does not break a run")
@@ -62,10 +57,9 @@ class HoldRulesTest {
     }
 
     /**
-     * Item 8. The rule that used to reject these is gone on purpose: two
-     * people in a nearly full hall have to be able to take the seats that are
-     * left. The cap is now the only rule on which seats may be held together,
-     * and MixedTierHoldTest covers what a hold across tiers costs.
+     * Seats with gaps may be held together: the old adjacency rule is gone on purpose, since two people in a nearly full hall
+     * must be able to take what is left. The cap is the only rule on which seats may be held
+     * together; MixedTierHoldTest covers the cost across tiers.
      */
     @Test
     @DisplayName("a gap between seats is allowed")
@@ -112,19 +106,13 @@ class HoldRulesTest {
                 holds.claim(run.showtimeId(), List.of(seatId, seatId), null));
     }
 
-    /* ------------------------------------------------------------- fixtures */
 
     private record Run(long showtimeId, String rowLabel, List<Long> seatIds) {
     }
 
     /**
-     * Seats 1 to 4 of some row where all four are free, which spans the first
-     * aisle. The CTE picks the row; the outer query collects its seat ids in
-     * seat order with array_agg, so the caller gets them already sorted.
-     *
-     * Every test calls this fresh. Earlier tests hold seats, and the
-     * availability view excludes those, so each test naturally lands on a
-     * different row rather than fighting over one.
+     * Seats 1 to 4 of a row where all four are free, spanning the first aisle. array_agg returns
+     * the ids in seat order. Each call gets a fresh row because held seats leave the view.
      */
     private Run fourInARow() {
         return jdbc.sql("""

@@ -11,8 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * An account. No roles column: there is one kind of user and inventing an
- * authority model for a system with nothing to authorise would be decoration.
+ * An account. No roles column: there is one kind of user and nothing to authorise.
  */
 @Entity
 @Table(name = "app_user")
@@ -22,8 +21,7 @@ public class AppUser {
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
     private UUID id;
 
-    /* Lowercase, enforced by a CHECK in V10. Normalising here and guaranteeing
-       it there is the same split as the booking reference shape. */
+    // Lowercase, enforced by a CHECK in V10.
     @Column(nullable = false, updatable = false)
     private String email;
 
@@ -54,9 +52,7 @@ public class AppUser {
     public String getDisplayName() { return displayName; }
     public Instant getCreatedAt() { return createdAt; }
     /**
-     * The only way a password changes. Takes the hash, never the password, so
-     * nothing outside AuthService and the reset flow can accidentally store a
-     * plaintext value in this column.
+     * Takes the hash, never the password, so nothing can store plaintext in this column.
      */
     public void changePassword(String passwordHash) {
         this.passwordHash = passwordHash;

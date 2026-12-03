@@ -6,17 +6,10 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Not for this project's own frontend. That calls /api on its own origin,
- * because Next.js rewrites it to this service, so those requests are
- * same-origin and CORS never enters into them.
- *
- * This exists for the public API the README advertises: a browser client on
- * some other origin reading showtimes and seat maps, or booking as a guest.
- * Being signed in cross-origin is deliberately impossible, see
- * allowCredentials below.
- *
- * Origins come from configuration, not source, so nothing here changes
- * between environments.
+ * Not for this project's own frontend: Next.js rewrites /api to this service, so those calls are
+ * same-origin. This is for the public API, so a browser client elsewhere can read showtimes and
+ * book as a guest. Signing in cross-origin is deliberately impossible, see allowCredentials.
+ * Origins come from config.
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
@@ -30,22 +23,19 @@ public class CorsConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/api/**")
-                /* Patterns rather than plain origins, so a Vercel preview
-                   wildcard is possible later without changing this code. */
+                // Patterns rather than plain origins, so a Vercel preview wildcard is possible
+                // later.
                 .allowedOriginPatterns(allowedOrigins)
-                /* Only what the client actually uses. A wildcard here would
-                   advertise methods this API does not have. */
+                // Only the methods in use.
                 .allowedMethods("GET", "POST", "DELETE")
                 .allowedHeaders("Content-Type", "Accept")
-                /* Cross-origin JavaScript cannot read Location unless it is
-                   exposed, and POST /api/holds returns one. */
+                // Cross-origin JavaScript cannot read Location unless exposed, and POST /api/holds
+                // returns one.
                 .exposedHeaders("Location")
-                /* No cookies, so no cross-origin session. A session cookie is
-                   only ever first-party, through the rewrite. A hold id is the
-                   capability for guest flows and it travels in the URL. */
+                // No cookies cross-origin. A hold id is the capability for guest flows and travels
+                // in the URL.
                 .allowCredentials(false)
-                /* Cache the preflight, so the browser does not send an OPTIONS
-                   before every single POST. */
+                // Cache the preflight.
                 .maxAge(3600);
     }
 }

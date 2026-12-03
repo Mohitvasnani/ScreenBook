@@ -5,43 +5,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Gives every cinema its screens, and every screen its seats.
- *
- * V18 generated both, and did it convergently: each statement ends in a NOT
- * EXISTS that skips any cinema already holding rooms. But it is a versioned
- * migration, so Flyway ran it once and will never run it again. Cinema rows
- * added by a later migration would arrive with no screens, therefore no seats,
- * therefore no screenings, and would sit on the map as buildings nobody can
- * book a ticket at.
- *
- * So the rooms move here, for exactly the reason the screenings did: a
- * migration is a photograph of the moment it ran, and this is a statement of
- * the target state. Every cinema has rooms, every room has seats, and the
- * second run of the day finds that already true and inserts nothing.
- *
- * The SQL below is a verbatim copy of V18's two blocks, deliberately
- * unedited, so the two can be diffed and shown to be the same rules that built
- * the existing 240 screens. V18 keeps its copy because an applied migration
- * cannot be changed without breaking its checksum. This one is now the copy
- * that matters.
- *
- * Room shapes stay hardcoded rather than moving into SeedProperties beside the
- * slot times. Those are numbers a human tunes for a demo; these are the three
- * shapes of room this system models, and a seat map is not a tuning knob.
+ * Gives every cinema its screens and every screen its seats. V18 did this once as a migration, so
+ * cinemas added later would have no rooms. The SQL below is a verbatim copy of V18's two blocks,
+ * and a re-run inserts nothing. Room shapes are hardcoded rather than in SeedProperties, because
+ * they are the three shapes the system models, not tuning knobs.
  */
 @Component
 public class RoomSeeder {
 
-    /* Screens, from V18.
-
-       The screen count is a function of the name and the id: a recognised
-       chain gets three, Raj Mandir gets its single famous hall, everyone else
-       gets one or two depending on the parity of their id. Deterministic, so
-       a cinema gets the same rooms on every run and the NOT EXISTS below is
-       never the only thing standing between this and duplicates.
-
-       Three room shapes picked by a cheap hash on cinema and screen number,
-       so a multiplex is varied rather than four copies of one hall. */
+    // Screens, from V18. The count depends on name and id: recognised chains get three, Raj Mandir
+    // one hall, the rest one or two. Deterministic, so the same rooms appear every run.
     private static final String SCREENS = """
             INSERT INTO screen (cinema_id, name, hall_class, aisle_after)
             SELECT c.id,
@@ -69,16 +42,9 @@ public class RoomSeeder {
             WHERE NOT EXISTS (SELECT 1 FROM screen s WHERE s.cinema_id = c.id)
             """;
 
-    /* Seats, from V18.
-
-       The room's dimensions are read back off aisle_after rather than stored
-       again, because the seat rows already describe the room exactly and a
-       second pair of columns would be a second source of truth about it.
-
-       Tier bands are proportional: the front half Normal, the next 30 percent
-       Premium, the back 20 Executive. On a ten row screen that is A-E, F-H,
-       I-J, which is what V6 hardcoded, so a 14 row room gets the same shape
-       instead of running out of tiers. */
+    // Seats, from V18. Room size is read back from aisle_after, so there is no second source of
+    // truth. Tier bands are proportional: front half Normal, next 30 percent Premium, back 20
+    // percent Executive.
     private static final String SEATS = """
             INSERT INTO seat (screen_id, row_label, seat_number, tier)
             SELECT sc.id,
@@ -108,9 +74,7 @@ public class RoomSeeder {
     }
 
     /**
-     * One transaction, and the order inside it is load-bearing: seats select
-     * from screen, so the screens have to exist first. A new cinema gets both
-     * or neither, and a screen with no seats is never visible to anything.
+     * One transaction, because seats select from screen: a cinema gets both or neither.
      */
     @Transactional
     public Result seed() {

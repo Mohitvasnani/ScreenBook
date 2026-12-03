@@ -12,8 +12,7 @@ import java.util.List;
 @RequestMapping("/api/films")
 public class FilmController {
 
-    /* Two characters, the same floor CinemaSearch uses on the client. One
-       letter matches half the table and answers nothing. */
+    // Two characters, the same floor CinemaSearch uses on the client.
     private static final int MIN_LENGTH = 2;
 
     private final FilmQuery films;
@@ -26,13 +25,8 @@ public class FilmController {
     }
 
     /**
-     * Films whose title contains q, for the search box.
-     *
-     * Text under the minimum is an empty list rather than a 400. A box that
-     * sends a request per keystroke will send a one letter one, and "nothing
-     * yet" is an answer, not a mistake. country narrows to films shown there
-     * and is optional; an unknown code is an empty list, for the reason
-     * CinemaQuery.inCountry gives.
+     * Text under the minimum gives an empty list, not a 400: a box that fires per keystroke will
+     * send short ones. An unknown country code is an empty list too.
      */
     @GetMapping("/suggest")
     public List<FilmSuggestion> suggest(@RequestParam String q,

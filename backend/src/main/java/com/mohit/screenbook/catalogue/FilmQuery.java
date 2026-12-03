@@ -7,37 +7,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * Film search for the combobox. Plain SQL, like the other read queries.
+ * Film search for the combobox, in plain SQL like the other read queries.
  */
 @Repository
 public class FilmQuery {
 
-    /* Titles that match, prefix matches first.
-
-       ILIKE is Postgres's case-insensitive LIKE. It cannot use a plain btree
-       index when the pattern starts with a wildcard, so this is a sequential
-       scan of the film table. That is the right call at 70-odd films and the
-       wrong one at 70,000, where a pg_trgm GIN index is the answer. The table
-       has the first size and the comment is here so the trade is a choice.
-
-       The pattern is built in Java with LIKE's own wildcards escaped. A viewer
-       who types "100%" or "a_b" is asking for those characters, not for a
-       wildcard, and an unescaped % would match every title. ESCAPE '!' rather
-       than the default backslash, because a backslash inside a Java text block
-       and again inside a SQL literal is two layers of escaping to get wrong.
-
-       Scoped by film_region with EXISTS rather than a join. A film can be
-       released in both countries, and a join to film_region would return it
-       twice, once per region, where EXISTS asks the yes or no question that is
-       actually meant: is this film shown in this country. The country is
-       optional, because the planet view has no country chosen, and
-       CAST(:country AS text) IS NULL is how one statement serves both. The
-       cast is needed because Postgres cannot infer the type of a bare NULL
-       parameter.
-
-       ORDER BY puts titles that start with the text first. "god" should offer
-       Godzilla before a film that merely has "god" in the middle, the same
-       rule CinemaSearch uses for cities. */
+    // Prefix matches first. ILIKE cannot use a btree index with a leading wildcard, so this scans
+    // the film table. Fine at 70 films; at 70,000 a pg_trgm GIN index is the fix. The pattern is
+    // built in Java with LIKE wildcards escaped, so "100%" matches those characters. ESCAPE '!'
+    // because a backslash inside a text block and a SQL literal is two layers to get wrong. EXISTS
+    // rather than a join on film_region, because a film released in both countries would come back
+    // twice. country is optional (the planet view has none), hence CAST(:country AS text) IS NULL:
+    // Postgres cannot infer the type of a bare NULL.
     private static final String SUGGEST = """
             SELECT f.id              AS id,
                    f.title           AS title,

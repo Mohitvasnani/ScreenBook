@@ -7,14 +7,9 @@ import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 /**
- * Only the hold id identifies what is being booked. The hold already knows its
- * seats and showtime, so re-sending them would allow a combination that
- * disagrees with the server.
- *
- * email is for guests, who otherwise have nothing but the reference. It is
- * required when nobody is signed in; BookingService enforces that, because
- * only the service knows whether there is a user. A signed-in booking is
- * found by its user instead.
+ * Only the hold id identifies what is booked: the hold knows its seats and showtime. email is for
+ * guests. BookingService requires it when nobody is signed in, because only it knows whether there
+ * is a user.
  */
 public record CreateBookingRequest(
         @NotNull(message = "is required") UUID holdId,

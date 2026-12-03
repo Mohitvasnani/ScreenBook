@@ -5,8 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 
 /**
- * Write side only. Reading a booking is a four-table join, so it goes through
- * BookingQuery rather than through here.
+ * Write side only. Reads are a four-table join and go through BookingQuery.
  */
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
 }

@@ -17,17 +17,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Reset links, issued and spent.
- *
- * Deliberately knows nothing about email. It mints a token and hands the raw
- * value back exactly once; who sends it, and how, is someone else's problem.
- * That is what lets the whole flow be tested without a mail server.
+ * Reset links, issued and spent. Knows nothing about email, so the flow tests without a mail
+ * server.
  */
 @Repository
 public class PasswordResetTokens {
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    /* 256 bits, which is why the stored hash can be a fast one. */
+    // 256 bits, which is why a fast hash is enough.
     private static final int TOKEN_BYTES = 32;
 
     private static final String INSERT = """
@@ -35,7 +32,7 @@ public class PasswordResetTokens {
             VALUES (:id, :userId, :hash, :expiresAt)
             """;
 
-    /* The rate limit, as a question the table can already answer. */
+    // The rate limit, as a question the table can answer.
     private static final String REQUESTED_RECENTLY = """
             SELECT exists(
                 SELECT 1 FROM password_reset_token
@@ -43,12 +40,8 @@ public class PasswordResetTokens {
                    AND requested_at > :since)
             """;
 
-    /* Find, check and spend in one statement, so two simultaneous
-       presentations produce one winner with no lock and no version. The second
-       updates zero rows, gets an empty Optional, and is rejected.
-
-       RETURNING is what makes this possible: without it this would be a read
-       followed by a write, and the window between them is exactly the race. */
+    // Find, check and spend in one statement, so two simultaneous presentations give one winner
+    // with no lock. RETURNING is what avoids a read then write race.
     private static final String SPEND = """
             UPDATE password_reset_token
                SET used_at = :now
@@ -74,12 +67,8 @@ public class PasswordResetTokens {
     }
 
     /**
-     * A new token, or empty if this account asked too recently.
-     *
-     * Empty is not an error and the caller must not report it as one. The
-     * endpoint answers 202 either way, because telling a caller "slow down"
-     * confirms the address exists, which is the one thing the endpoint is built
-     * not to reveal.
+     * A new token, or empty if this account asked too recently. The endpoint answers 202 either
+     * way, since "slow down" would confirm the address exists.
      */
     @Transactional
     public Optional<String> issue(UUID userId) {
@@ -97,9 +86,7 @@ public class PasswordResetTokens {
                 .param("id", UUID.randomUUID())
                 .param("userId", userId)
                 .param("hash", Hashes.sha256(raw))
-                /* OffsetDateTime, not Instant: the driver will not infer a SQL
-                   type for an Instant, because an Instant carries no zone and
-                   it declines to guess. */
+                // OffsetDateTime, not Instant: the driver will not infer a SQL type for an Instant.
                 .param("expiresAt", now.plus(ttl).atOffset(ZoneOffset.UTC))
                 .update();
 
@@ -107,11 +94,8 @@ public class PasswordResetTokens {
     }
 
     /**
-     * Spends a token and returns whose account it belongs to.
-     *
-     * Every rejection is the same exception, whether the token never existed,
-     * expired, or was already used. A caller holding a dead link cannot tell
-     * which, and does not need to: the answer is the same, ask for another.
+     * Spends a token and returns its account. Never-existed, expired and used all give the same
+     * exception.
      */
     @Transactional
     public UUID spend(String rawToken) {

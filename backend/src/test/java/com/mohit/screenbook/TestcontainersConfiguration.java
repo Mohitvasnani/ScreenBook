@@ -9,20 +9,10 @@ import org.testcontainers.utility.DockerImageName;
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 
-    /*
-     * postgis/postgis rather than the official postgres image, because V15
-     * creates the postgis extension and the official image does not ship it.
-     * Without this every integration test fails inside Flyway, before a single
-     * assertion runs.
-     *
-     * asCompatibleSubstituteFor is required rather than cosmetic.
-     * PostgreSQLContainer refuses an image whose name is not "postgres" unless
-     * it is told the substitute behaves the same way, which is the check that
-     * normally stops somebody pointing a Postgres container at a MySQL image.
-     *
-     * 18-3.6-alpine keeps Postgres 18, so the tests still run the major
-     * version that Neon and docker-compose run.
-     */
+    // postgis/postgis, not the official image, because V15 creates the postgis extension and the
+    // official one lacks it; otherwise every test fails inside Flyway. asCompatibleSubstituteFor is
+    // required: PostgreSQLContainer refuses an image not named "postgres" unless told it is a
+    // substitute. 18-3.6-alpine keeps Postgres 18, matching Neon and docker-compose.
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgresContainer() {

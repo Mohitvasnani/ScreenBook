@@ -17,17 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The seat map draws the room the database says exists.
- *
- * No @Transactional. These only read.
- *
- * One limitation worth naming rather than hiding. With the seeder off in
- * tests, V13's Cinepolis Jaipur screenings are the only showtimes that exist,
- * and V16 gave V3's four screens the {3,9} default, so {3,9} is the only
- * shape reachable end to end here without inserting a showtime. The second
- * test covers the gap from the other side: it asserts the other two shapes
- * exist in the data at all, so a regression that flattened every room to one
- * layout would still be caught.
+ * The seat map draws the room the database says exists. Read-only, so no @Transactional. One
+ * limitation: with the seeder off, V13's Cinepolis Jaipur screenings are the only showtimes, and
+ * V16 gave V3's screens the {3,9} default, so that is the only shape reachable end to end. The
+ * second test covers the gap by asserting the other two shapes exist in the data.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -48,9 +41,8 @@ class SeatMapLayoutTest {
         assertEquals(List.of(3, 9), map.aisleAfter(),
                 "the 3 | 6 | 3 room the frontend used to hardcode");
 
-        /* An aisle at or past the last seat is an aisle against the wall,
-           which is not a room, and it is the shape of mistake that renders as
-           an empty trailing block rather than as an error. */
+        // An aisle at or past the last seat is an aisle against the wall, which would render as an
+        // empty trailing block.
         int width = map.seats().stream()
                 .mapToInt(SeatMapSeat::seatNumber)
                 .max()
@@ -70,9 +62,8 @@ class SeatMapLayoutTest {
 
         assertEquals(0, noLayout, "a screen with no aisle positions states no room");
 
-        /* Update this list if a fourth room shape is ever added to V18's
-           generator. It is pinned rather than counted so that losing one shape
-           and gaining another cannot pass. */
+        // Update this list if V18's generator gains a fourth shape. It is pinned, not counted, so
+        // losing one shape and gaining another cannot pass.
         List<String> shapes = jdbc.sql(
                         "SELECT DISTINCT aisle_after::text FROM screen ORDER BY 1")
                 .query(String.class)

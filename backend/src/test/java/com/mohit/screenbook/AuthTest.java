@@ -27,7 +27,9 @@ class AuthTest {
     @Autowired
     AuthService auth;
 
-    /** Unique per test, since these commit and the suite shares a database. */
+    /**
+     * Unique per test: these commit and the suite shares a database.
+     */
     private String freshEmail() {
         return "user-" + UUID.randomUUID() + "@example.com";
     }
@@ -55,8 +57,8 @@ class AuthTest {
     }
 
     /**
-     * The address is normalised on the way in and on the way out, so the case
-     * someone happened to type when signing up cannot lock them out later.
+     * Email is normalised on the way in and out, so the case typed at signup cannot lock someone
+     * out.
      */
     @Test
     @DisplayName("email case does not matter")
@@ -81,8 +83,8 @@ class AuthTest {
     }
 
     /**
-     * Same exception as a wrong password, deliberately. If these differed, the
-     * status code alone would say which addresses have accounts.
+     * Same exception as a wrong password, so status codes do not reveal which addresses have
+     * accounts.
      */
     @Test
     @DisplayName("an unknown email is rejected the same way")
@@ -107,9 +109,8 @@ class AuthTest {
     }
 
     /**
-     * The reason rotation is worth having. Presenting a spent token means
-     * somebody has a copy they should not, so every session for that user
-     * goes, including the one the thief would otherwise still be holding.
+     * Presenting a spent token means someone has a copy, so every session for that user goes,
+     * including the thief's.
      */
     @Test
     @DisplayName("reusing a spent token revokes every session")

@@ -3,10 +3,8 @@ package com.mohit.screenbook.common;
 import org.springframework.http.HttpStatus;
 
 /**
- * 422 rather than 401, because nobody is authenticating: this is a link that
- * has expired, been used, or never existed. One exception for all three, so a
- * caller cannot learn which, and copy that tells someone what to do next
- * rather than what went wrong.
+ * 422, not 401: nobody is authenticating, this is a dead link. One exception for expired, used and
+ * never existed.
  */
 public class InvalidResetTokenException extends ApiException {
 

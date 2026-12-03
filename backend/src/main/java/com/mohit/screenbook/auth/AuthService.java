@@ -14,10 +14,9 @@ import java.util.UUID;
 public class AuthService {
 
     /**
-     * A real BCrypt hash of a value nobody knows, compared against when no
-     * account matches. Without it the "no such user" path returns in
-     * microseconds and the "wrong password" path takes the cost of a hash, and
-     * the difference tells an attacker which addresses are registered.
+     * A real BCrypt hash of an unknown value, compared against when no account matches. Without it
+     * the unknown-user path returns in microseconds and the wrong-password path costs a hash, which
+     * reveals registered addresses.
      */
     private static final String ABSENT_USER_HASH =
             "$2a$10$N9qo8uLOickgx2ZMRZoMye1VdLLCRyRTtF6Uc8pZ0sWBLCJ9WVbfO";
@@ -41,16 +40,14 @@ public class AuthService {
     }
 
     /**
-     * Signing up signs you in. The alternative, redirecting to a login form
-     * you just proved you can pass, is friction for nothing.
+     * Signing up signs you in.
      */
     @Transactional
     public Session signUp(SignupRequest request) {
         String email = Emails.normalise(request.email());
 
-        /* Checked rather than caught from the unique index, because the honest
-           answer here is a 409 and not a 500. The index is still the guarantee
-           if two signups race; this is the readable path. */
+        // Checked rather than caught from the unique index, so the answer is a 409 and not a 500.
+        // The index still guards a signup race.
         if (users.findByEmail(email).isPresent()) {
             throw new EmailTakenException();
         }
@@ -70,7 +67,7 @@ public class AuthService {
 
         AppUser user = users.findByEmail(email).orElse(null);
         if (user == null) {
-            /* Deliberately wasted work. See ABSENT_USER_HASH. */
+            // Deliberately wasted work, see ABSENT_USER_HASH.
             passwords.matches(request.password(), ABSENT_USER_HASH);
             throw new InvalidCredentialsException();
         }
@@ -82,7 +79,9 @@ public class AuthService {
         return issue(user);
     }
 
-    /** Rotates the refresh token and mints a new access token alongside it. */
+    /**
+     * Rotates the refresh token and mints a new access token.
+     */
     @Transactional
     public Session refresh(String rawRefreshToken) {
         RefreshTokens.Rotation rotation = refreshTokens.rotate(rawRefreshToken);
@@ -99,8 +98,7 @@ public class AuthService {
         if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
             refreshTokens.revoke(rawRefreshToken);
         }
-        /* No token, nothing to revoke. Logging out when you are not logged in
-           is not an error, the same way releasing a lapsed hold is not. */
+        // No token, nothing to revoke.
     }
 
     @Transactional(readOnly = true)

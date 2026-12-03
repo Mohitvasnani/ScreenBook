@@ -12,13 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * Mints the short-lived access token.
- *
- * The only claim beyond the standard ones is the subject, the user id. No
- * email, no display name: a token is a credential, not a cache. Anything
- * copied into it is a signed snapshot that cannot be corrected until it
- * expires, so a renamed user would keep seeing their old name for fifteen
- * minutes. /api/me reads the database instead, which is one indexed lookup.
+ * Mints the short-lived access token. The only extra claim is the subject, the user id. A token is
+ * a credential, not a cache: anything copied into it can't be corrected until it expires. /api/me
+ * reads the database instead.
  */
 @Service
 public class AccessTokens {
@@ -43,11 +39,8 @@ public class AccessTokens {
                 .subject(user.getId().toString())
                 .build();
 
-        /* The header is not optional here. NimbusJwtEncoder defaults to RS256
-           when none is given, then goes looking for an RSA key and finds a
-           symmetric secret, which fails as "could not select a JWK signing
-           key". Saying HS256 explicitly is also what makes the decoder's
-           matching macAlgorithm setting a pair rather than a coincidence. */
+        // The header is required. NimbusJwtEncoder defaults to RS256, then fails to find an RSA key
+        // for a symmetric secret. Naming HS256 also pairs with the decoder's macAlgorithm.
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
 
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

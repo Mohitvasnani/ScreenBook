@@ -2,7 +2,9 @@ package com.mohit.screenbook.common;
 
 import org.springframework.http.HttpStatus;
 
-/** A 422 raised from a service, for rules no constraint annotation expresses. */
+/**
+ * A 422 raised from a service, for rules no annotation expresses.
+ */
 public class ValidationFailedException extends ApiException {
 
     public ValidationFailedException(String detail) {

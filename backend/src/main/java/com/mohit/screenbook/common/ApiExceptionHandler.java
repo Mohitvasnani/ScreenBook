@@ -17,10 +17,9 @@ import java.net.URI;
 import java.util.stream.Collectors;
 
 /**
- * Turns exceptions into RFC 9457 problem+json. Extending
- * ResponseEntityExceptionHandler means Spring's own failures, such as
- * unparseable JSON, come out in the same shape rather than as an HTML error
- * page, so a client only ever has to understand one error format.
+ * Turns exceptions into RFC 9457 problem+json. Extending ResponseEntityExceptionHandler puts
+ * Spring's own failures (unparseable JSON, say) in the same shape, so clients learn one error
+ * format.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -31,9 +30,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * The same body as any other ApiException, plus the Retry-After header.
-     * Spring picks this over the general handler because it is the closer
-     * match for the exception's type.
+     * Same body as any ApiException, plus Retry-After.
      */
     @ExceptionHandler(RateLimitedException.class)
     ResponseEntity<ProblemDetail> handleRateLimited(RateLimitedException ex,
@@ -53,8 +50,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Spring answers a failed @Valid with 400. The contract says 422, so this
-     * override exists purely to change that and attach our own type URI.
+     * Spring answers a failed @Valid with 400; the contract says 422.
      */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(

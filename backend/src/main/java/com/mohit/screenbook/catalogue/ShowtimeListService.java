@@ -11,16 +11,8 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Showtimes, priced.
- *
- * One pricing call per screening rather than per seat, because the "from"
- * price is the cheapest tier and the rules are a fact about the screening. The
- * query already returns occupancy and the start time, so this costs no extra
- * reads, and priceFor is a pure function.
- *
- * One clock reading for the whole list, so twelve rows cannot be priced
- * against twelve slightly different instants and a row cannot cross a
- * lead-time boundary halfway down the page.
+ * Showtimes, priced: one pricing call per screening, since the rules are facts about the screening.
+ * One clock reading for the whole list, so no row crosses a lead-time boundary halfway down.
  */
 @Service
 public class ShowtimeListService {
@@ -45,16 +37,8 @@ public class ShowtimeListService {
     }
 
     /**
-     * What is on at a cinema on one calendar day, by the cinema's own calendar.
-     *
-     * The day is a LocalDate and the zone comes from the cinema, so "the 5th" in
-     * Jaipur is 18:30 UTC on the 4th to 18:30 UTC on the 5th, and the same
-     * request means the same screenings whoever asks from wherever. Worked out
-     * here rather than in the query because it is a rule about calendars, not
-     * about rows.
-     *
-     * A day in the past comes back empty, not as an error: nothing on it can be
-     * booked, and the question "what is on" has an honest empty answer.
+     * One calendar day at a cinema, by the cinema's own calendar. The range is worked out here
+     * because it is a rule about calendars, not rows. A day in the past is empty, not an error.
      */
     @Transactional(readOnly = true)
     public List<ShowtimeSummary> onDay(long cinemaId, LocalDate date, int limit) {
@@ -72,7 +56,6 @@ public class ShowtimeListService {
                 .toList();
     }
 
-    /** The days that still have something on, for the date strip. */
     @Transactional(readOnly = true)
     public List<ShowtimeDay> days(long cinemaId) {
         Instant now = clock.instant();
@@ -80,18 +63,14 @@ public class ShowtimeListService {
     }
 
     /**
-     * One screening, priced the same way a row in the list is.
-     *
-     * The prices are live, not frozen, exactly as in the list: this is what the
-     * screening costs right now. The promise only begins when a hold exists.
+     * One screening, priced like a row in the list. Prices are live, not frozen.
      */
     @Transactional(readOnly = true)
     public ShowtimeSummary one(long showtimeId) {
         return priced(showtimes.oneRow(showtimeId), clock.instant());
     }
 
-    /* Shared so a screening read on its own and the same screening read in a
-       list cannot be priced by two different pieces of code. */
+    // Shared so a screening read alone and in a list are priced by the same code.
     private ShowtimeSummary priced(ShowtimeRow row, Instant now) {
         return new ShowtimeSummary(
                 row.id(),

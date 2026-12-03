@@ -8,19 +8,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.core.annotation.Order;
 /**
- * Calls the seeder once at startup.
- *
- * Separate from ShowtimeSeeder so that the seeder is always a bean and only
- * this is conditional. The tests switch screenbook.seed.enabled off, because
- * 6,700 screenings against 140 seats apiece is close to a million rows in
- * seat_availability and ConcurrencyTest finds its seats by scanning that view.
- * The seeder itself is still tested, by a test that autowires it and calls it.
- *
- * An exception here propagates and stops the application. That is deliberate.
- * On Render a deploy that fails to start leaves the previous instance serving,
- * so a broken seeder cannot take the demo down, whereas a logged-and-swallowed
- * failure means the site quietly runs out of screenings and nobody finds out
- * for a month.
+ * Calls the seeder once at startup. Separate from ShowtimeSeeder so only this is conditional: tests
+ * switch seeding off because it would create about a million seat rows. A failure propagates and
+ * stops startup on purpose, because on Render the previous instance keeps serving, whereas a
+ * swallowed failure would let the site quietly run out of screenings.
  */
 @Component
 @ConditionalOnProperty(name = "screenbook.seed.enabled", havingValue = "true")

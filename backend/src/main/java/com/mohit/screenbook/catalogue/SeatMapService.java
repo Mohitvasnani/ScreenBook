@@ -13,16 +13,8 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * The seat map, priced.
- *
- * This exists because the seat map has to show the same number the checkout
- * will quote. Leave the map on the listed price and a customer picks a seat
- * at 200 and is asked for 280, which is the kind of surprise the CMA's
- * guidance on headline prices is about.
- *
- * The prices here are live, not frozen. They move as the house fills. The
- * promise only begins when a hold exists, which is the honest version of
- * "this price is held for you".
+ * The seat map, priced, so it shows the number the checkout will quote. Prices are live, not
+ * frozen: the promise begins when a hold exists.
  */
 @Service
 public class SeatMapService {
@@ -44,18 +36,14 @@ public class SeatMapService {
     public SeatMapResponse forShowtime(long showtimeId) {
         List<SeatView> rows = seats.rowsFor(showtimeId);
 
-        /* After rowsFor, which has already answered "does this screening
-           exist". Three reads on this path now, all inside one read-only
-           transaction, so they see one snapshot of the room. */
+        // After rowsFor, which has already answered whether the screening exists. All reads share
+        // one read-only transaction.
         List<Integer> aisleAfter = seats.layoutFor(showtimeId);
         ShowtimePricingInputs inputs = showtimes.pricingInputsFor(showtimeId);
         Instant now = clock.instant();
 
-        /* One breakdown per distinct listed price, so at most three for a
-           house of 120 seats rather than 120. The rules are facts about the
-           screening, so the only thing that differs between tiers is the base
-           they scale. facts() is read once outside the collector for the same
-           reason: it is the same record for every tier. */
+        // One breakdown per distinct listed price, so at most three, not 120. The rules are facts
+        // about the screening, so tiers differ only in the base they scale.
         ScreeningFacts screening = inputs.facts();
         Map<Integer, PriceBreakdown> byBase = rows.stream()
                 .map(SeatView::basePriceMinor)
@@ -78,13 +66,8 @@ public class SeatMapService {
 
 
     /**
-     * The percentages are the same whatever the base, so any one breakdown
-     * answers for all of them. The money amounts are not, which is why this
-     * drops them and every seat carries its own price instead.
-     *
-     * Zero bands are filtered out here, as they are on the hold: they stay in
-     * the database so that a rule which did not fire is distinguishable from
-     * one that did not exist, and a customer does not need to read them.
+     * Percentages are the same whatever the base, so any one breakdown answers for all. Zero bands
+     * are dropped, as on the hold.
      */
     private static List<PriceRateView> rates(Map<Integer, PriceBreakdown> byBase) {
         return byBase.values().stream()

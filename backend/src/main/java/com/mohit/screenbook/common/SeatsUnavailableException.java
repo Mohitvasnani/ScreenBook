@@ -6,12 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The 409 the race demo exists to produce.
- *
- * All or nothing: reaching here means no seat was claimed, not that some were.
- * Carries only the seats that were lost, in the order they will be displayed.
- * The client knows what it asked for, so requested minus unavailable is the
- * set still wanted, which is also the retry payload.
+ * The 409 the race demo produces. All or nothing: reaching here means no seat was claimed. Carries
+ * only the seats that were lost, so requested minus unavailable is the retry payload.
  */
 public class SeatsUnavailableException extends ApiException {
 
@@ -21,8 +17,7 @@ public class SeatsUnavailableException extends ApiException {
                 Map.of("unavailableSeats", unavailable));
     }
 
-    /* Reads naturally for one seat and for several, because "1 of the 1 seats"
-       is the kind of detail that makes an API look unfinished. */
+    // Reads naturally for one seat and for several.
     private static String detail(int requested, List<UnavailableSeat> unavailable) {
         if (requested == 1) {
             UnavailableSeat seat = unavailable.getFirst();

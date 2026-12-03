@@ -5,9 +5,8 @@ import org.springframework.http.HttpStatus;
 import java.util.Map;
 
 /**
- * Base for every failure the API reports deliberately. Carries everything the
- * RFC 9457 body needs, so the handler is a translation step with no decisions
- * of its own.
+ * Base for every deliberate API failure. Carries what the RFC 9457 body needs, so the handler only
+ * translates.
  */
 public abstract class ApiException extends RuntimeException {
 
@@ -41,7 +40,6 @@ public abstract class ApiException extends RuntimeException {
         return title;
     }
 
-    /** Extra members on the problem body, such as seatId on seat-unavailable. */
     public Map<String, Object> getExtras() {
         return extras;
     }

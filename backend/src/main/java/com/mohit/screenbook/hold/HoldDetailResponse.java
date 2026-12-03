@@ -7,16 +7,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * HoldResponse plus the hold's current state, for GET /api/holds/{holdId}.
- * One status for the whole hold, not one per seat.
- *
- * ttlSeconds here is the time actually remaining, not the full TTL, so a
- * checkout screen reloaded four minutes in shows a minute left rather than
- * five.
- *
- * The prices and the breakdown groups are the ones frozen at claim time, so a
- * reload shows the same figures as the original quote even if the house has
- * filled since.
+ * HoldResponse plus current state, for GET /api/holds/{holdId}. One status for the whole hold.
+ * ttlSeconds is time remaining, so a reload four minutes in shows one minute left. Prices and
+ * breakdown are frozen at claim time, so a reload shows the original quote.
  */
 public record HoldDetailResponse(
         UUID holdId,

@@ -14,9 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * @Transactional, like ShowtimeSeederTest, so the cinema this inserts and the
- * rooms the seeder builds for it both roll back and no other test class sees
- * a fictional Liverpool venue.
+ * @Transactional, like ShowtimeSeederTest, so the cinema and rooms roll back and no other class
+ * sees a fictional venue.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -31,12 +30,9 @@ class RoomSeederTest {
     JdbcClient jdbc;
 
     /**
-     * The whole reason this class exists. V18 built rooms for the cinemas that
-     * existed when it ran; the next migration adds hundreds more, and nobody is
-     * going to notice by hand that they have no seats.
-     *
-     * The address is deliberately null, which V24 now permits and which most of
-     * the incoming OSM rows will be.
+     * Why this class exists: V18 built rooms for the cinemas that existed then, and later
+     * migrations add hundreds more. The address is null on purpose, which V24 permits and most OSM
+     * rows will be.
      */
     @Test
     @DisplayName("a cinema added after the migrations gets rooms on the next run")
@@ -80,8 +76,7 @@ class RoomSeederTest {
     }
 
     /**
-     * The property the design rests on, same as the showtime seeder's. This
-     * runs on every boot forever.
+     * The property the design rests on, as with the showtime seeder: it runs on every boot.
      */
     @Test
     @DisplayName("a second run creates nothing")
@@ -94,8 +89,7 @@ class RoomSeederTest {
     }
 
     /**
-     * No cinema anywhere without rooms. Cheap to assert, and it is the
-     * invariant the runner promises on every startup.
+     * No cinema anywhere without rooms, which is what the runner promises.
      */
     @Test
     @DisplayName("every cinema has at least one screen and every screen has seats")

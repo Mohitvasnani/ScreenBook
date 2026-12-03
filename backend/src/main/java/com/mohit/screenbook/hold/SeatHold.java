@@ -26,9 +26,7 @@ import java.util.UUID;
 public class SeatHold {
 
     /**
-     * RELEASED is internal. The API reports it as EXPIRED, because from the
-     * client's point of view the outcome is identical: the seats are free and
-     * you start again.
+     * RELEASED is internal; the API reports it as EXPIRED.
      */
     public enum State { ACTIVE, EXPIRED, CONVERTED, RELEASED }
 
@@ -41,22 +39,10 @@ public class SeatHold {
 
 
     /**
-
-     *
-     * @ElementCollection stores a collection of value types in a table of
-     * their own; @CollectionTable names that table and the column pointing
-     * back here. A Set rather than a List because the table's primary key is
-     * (hold_id, seat_id), so a seat cannot appear twice, and a List without an
-     * @OrderColumn would be a Hibernate "bag" with no guaranteed order anyway.
-     *
-     * Element collections are rewritten wholesale when they change: Hibernate
-     * deletes every row for the parent and reinserts. That is a real trap in
-     * general and harmless here, because a hold's seats are fixed at the
-     * moment of claim and never change, so the expensive path never runs.
-     *
-     * LAZY by default, which is correct. With spring.jpa.open-in-view=false
-     * this has to be read inside the transaction that loaded the hold. Making
-     * it EAGER would drag the seat rows on every findById.
+     * A Set because the primary key is (hold_id, seat_id), and a List without @OrderColumn is an
+     * unordered bag anyway. Element collections are rewritten wholesale on change, which never
+     * happens here because a hold's seats are fixed at claim. LAZY, so it must be read inside the
+     * transaction (open-in-view is off).
      */
     @ElementCollection
     @CollectionTable(
@@ -66,13 +52,9 @@ public class SeatHold {
     private Set<HoldSeat> seats = new LinkedHashSet<>();
 
     /**
-     * Why the price is what it is, frozen with it. One row per rule including
-     * the ones that landed in a zero band, so a hold taken before a rule
-     * existed stays distinguishable from one where the rule did not fire.
-     *
-     * A Set with no ordering guarantee, like seats. getPriceRules sorts by
-     * sortOrder, so display order is decided in one place rather than relying
-     * on whatever order Postgres returns.
+     * Why the price is what it is, frozen with it. One row per rule, zero bands included, so an old
+     * hold stays distinguishable from one where the rule did not fire. getPriceRules sorts, so
+     * display order is decided in one place.
      */
     @ElementCollection
     @CollectionTable(
@@ -82,18 +64,9 @@ public class SeatHold {
     private Set<HoldPriceRule> priceRules = new LinkedHashSet<>();
 
     /**
-     * One row per tier on the hold, carrying that tier's listed price. The
-     * rules above hang off these rows by the composite foreign key
-     * (hold_id, tier).
-     *
-     * A sibling of the rules rather than their parent, because Hibernate does
-     * not support a collection nested inside an embeddable. The relationship
-     * between the two is enforced in the database, and the Java side only has
-     * to write both.
-     *
-     * Same handling as the other collections: a Set, lazy, read inside the
-     * transaction. getPriceGroups sorts, so display order is decided in one
-     * place.
+     * One row per tier, with its listed price. Rules hang off these by composite foreign key. A
+     * sibling, not a parent, because Hibernate cannot nest a collection inside an embeddable; the
+     * database enforces the link. getPriceGroups sorts.
      */
     @ElementCollection
     @CollectionTable(
@@ -115,12 +88,9 @@ public class SeatHold {
     private Instant releasedAt;
 
     /**
-     * One version for the whole hold, however many seats it covers. The
-     * conversion's UPDATE carries AND version = ?, so a second writer affects
-     * zero rows and loses. Keeping this on the parent is the reason the seats
-     * are an owned collection and not the inverse side of a @OneToMany: with
-     * mappedBy, changes to the children would not touch this column and the
-     * lock would be weaker than it looks.
+     * One version for the whole hold. The conversion's UPDATE carries AND version = ?, so a second
+     * writer affects zero rows. It sits on the parent, with an owned collection, because with
+     * mappedBy changes to children would not bump it and the lock would be weaker than it looks.
      */
     @Version
     private long version;
@@ -129,22 +99,9 @@ public class SeatHold {
     }
 
     /**
-     * The only way to create a hold.
-     *
-     * The breakdowns arrive already computed, one per tier, and this is where
-     * they stop being a calculation and become a record. Every seat gets the
-     * adjusted price of its own tier, and each tier that has a seat on this
-     * hold gets one group row carrying its listed price and one rule row per
-     * rule.
-     *
-     * Only the tiers actually used are written. priceByTier may hold more
-     * entries than that, and a group with no seats would be a quoted price for
-     * nothing.
-     *
-     * The empty check is a backstop, not the error path: CreateHoldRequest's
-     * @Size(min = 1, max = 20) rejects it over HTTP long before this runs, so
-     * this firing means a bug in a caller rather than a user mistake. A hold
-     * with no seats is nonsense and should be unconstructable.
+     * The only way to create a hold. Every seat gets its tier's adjusted price, and each tier in
+     * use gets one group row and one row per rule. priceByTier may hold more tiers than are used.
+     * The empty check is a backstop: @Size(min = 1, max = 20) rejects it over HTTP first.
      */
     public static SeatHold claim(Long showtimeId,
                                  Map<Long, String> tierBySeat,
@@ -160,9 +117,8 @@ public class SeatHold {
         hold.expiresAt = now.plus(ttl);
 
         for (Map.Entry<Long, String> seat : tierBySeat.entrySet()) {
-            /* The showtime is copied into each child so the row satisfies the
-               composite foreign key. The parent is the only thing that knows
-               it, which is why the children are built here and nowhere else. */
+            // The showtime is copied into each child for the composite foreign key. Only the parent
+            // knows it, so children are built here.
             PriceBreakdown price = priceOf(priceByTier, seat.getValue());
             hold.seats.add(HoldSeat.of(
                     seat.getKey(), showtimeId, price.adjustedPriceMinor()));
@@ -192,10 +148,8 @@ public class SeatHold {
     }
 
     /**
-     * The whole state machine, in one expression. Nothing stores the state;
-     * it is worked out from three timestamps, which is the same rule the
-     * availability query applies in SQL. One state for the hold, not one per
-     * seat: a hold expires whole and converts whole.
+     * The whole state machine in one expression. Nothing stores the state; it comes from three
+     * timestamps, the same rule the availability query applies in SQL. One state per hold.
      */
     public State stateAt(Instant now) {
         if (bookedAt != null) return State.CONVERTED;
@@ -205,9 +159,7 @@ public class SeatHold {
     }
 
     /**
-     * Guards are a backstop, not the error path. The service checks the state
-     * first and throws the exception that maps to the right problem type, so
-     * this firing means a bug, not a user mistake.
+     * Backstop, not the error path: the service checks first and throws the right problem type.
      */
     public void markBooked(Instant now) {
         State state = stateAt(now);
@@ -225,7 +177,9 @@ public class SeatHold {
         this.releasedAt = now;
     }
 
-    /** Never negative, so the client's countdown cannot start below zero. */
+    /**
+     * Never negative, so the countdown cannot start below zero.
+     */
     public long remainingSeconds(Instant now) {
         return Math.max(0, Duration.between(now, expiresAt).toSeconds());
     }
@@ -236,17 +190,16 @@ public class SeatHold {
     public long getVersion() { return version; }
 
     /**
-     * Unmodifiable, so nothing can add a seat to a hold after it was claimed.
-     * No ordering guarantee: the rows come back in whatever order Postgres
-     * returns them. Anything displaying seats sorts them by row and number
-     * from the seat table, because seat ids are not guaranteed to follow
-     * seating order.
+     * Unmodifiable. No ordering guarantee; anything displaying seats sorts by row and number from
+     * the seat table.
      */
     public Set<HoldSeat> getSeats() {
         return Set.copyOf(seats);
     }
 
-    /** Ordered for display, so no caller has to know about sortOrder. */
+    /**
+     * Ordered for display.
+     */
     public List<HoldPriceRule> getPriceRules() {
         return priceRules.stream()
                 .sorted(Comparator.comparingInt(HoldPriceRule::getSortOrder))
@@ -254,9 +207,8 @@ public class SeatHold {
     }
 
     /**
-     * One group per tier on the hold, cheapest first, ties broken by tier code
-     * so the order is a function of the data and not of whatever order
-     * Hibernate iterates a Set in.
+     * Cheapest first, ties broken by tier code, so order depends on the data and not on Set
+     * iteration.
      */
     public List<HoldPriceGroup> getPriceGroups() {
         return priceGroups.stream()
@@ -266,9 +218,7 @@ public class SeatHold {
     }
 
     /**
-     * Derived, never stored. The same rule as Booking.totalMinor: a stored
-     * total is a second place for the truth to live and a chance for it to
-     * drift from the lines it summarises.
+     * Derived, never stored, as in Booking.totalMinor.
      */
     public int totalMinor() {
         return seats.stream().mapToInt(HoldSeat::getPriceMinor).sum();

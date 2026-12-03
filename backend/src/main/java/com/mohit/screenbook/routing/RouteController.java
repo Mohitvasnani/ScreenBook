@@ -7,8 +7,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The road route from a point to one of our cinemas. Only cinemas we hold, so
- * this cannot be used to route between arbitrary places.
+ * The road route from a point to one of our cinemas. Only cinemas we hold, so it cannot route
+ * between arbitrary places.
  */
 @RestController
 @RequestMapping("/api/cinemas")

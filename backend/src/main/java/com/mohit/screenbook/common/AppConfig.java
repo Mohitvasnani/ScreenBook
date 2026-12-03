@@ -33,8 +33,7 @@ import com.mohit.screenbook.ratelimit.RateLimitProperties;/**
 public class AppConfig {
 
     /**
-     * Injecting a Clock rather than calling Instant.now() directly means the
-     * expiry tests can move time instead of sleeping for five minutes.
+     * An injected Clock lets expiry tests move time instead of sleeping.
      */
     @Bean
     Clock clock() {

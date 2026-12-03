@@ -25,13 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Who a booking belongs to, and who can therefore see it.
- *
- * Not @Transactional, for the same reason ConcurrencyTest is not: these call
- * services that open their own transactions, and a rollback at the end would
- * hide whether anything was actually written. Rows are left behind. Every
- * test takes a fresh seat from the availability view, which already excludes
- * what an earlier test claimed.
+ * Who a booking belongs to and who can see it. Not @Transactional, like ConcurrencyTest: a rollback
+ * would hide whether anything was written. Each test takes a fresh seat from the availability view.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -56,9 +51,8 @@ class BookingOwnershipTest {
     JdbcClient jdbc;
 
     /**
-     * Holds as a guest and confirms as a member, which is the decision this
-     * pins: ownership is settled when you commit, not when you start
-     * browsing. Someone can pick seats, sign in, and the booking is theirs.
+     * Holds as a guest and confirms as a member: ownership is settled at commit, not while
+     * browsing.
      */
     @Test
     @DisplayName("a booking confirmed while signed in appears in my bookings")
@@ -70,18 +64,15 @@ class BookingOwnershipTest {
 
         List<BookingResponse> mine = bookings.upcomingForUser(userId);
 
-        /* Exactly one, not "contains". The account was created in this test,
-           so anything else in the list would mean the query is matching rows
-           it has no business matching. */
+        // Exactly one, not "contains": the account is new, so anything else means the query matches
+        // rows it should not.
         assertEquals(1, mine.size(), "a new account should see exactly its one booking");
         assertEquals(booked.bookingReference(), mine.getFirst().bookingReference());
     }
 
     /**
-     * The security decision, and the reason the query matches on user_id
-     * alone. booking.email is whatever was typed at checkout and nobody has
-     * proved they own it, so matching on it would hand a stranger's booking
-     * history to anyone willing to sign up with their address.
+     * The security decision behind matching on user_id alone: booking.email is unverified, so
+     * matching on it would give a stranger's history to anyone who signs up with that address.
      */
     @Test
     @DisplayName("a guest booking with my exact address is still not mine")
@@ -90,16 +81,12 @@ class BookingOwnershipTest {
         AuthService.Session session = signUp(email);
         UUID userId = session.user().getId();
 
-        /* Typed in a different case on purpose. Both sides go through
-           Emails.normalise, so by the time it is stored it is byte for byte
-           the address on the account. The exclusion has to survive that, not
-           pass because two strings happened to differ. */
+        // Typed in a different case on purpose, so the exclusion has to survive normalisation and
+        // not pass because two strings differ.
         BookingResponse guest = bookAs(null, email.toUpperCase());
 
-        /* The premise, asserted rather than assumed. An empty list only
-           proves something is being excluded if the thing exists in the first
-           place: without these two checks, a bug that silently failed to
-           write the booking would make this test green while proving nothing. */
+        // The premise, asserted not assumed: without it, a booking that silently failed to write
+        // would make this test green.
         assertNotNull(bookings.find(guest.bookingReference()),
                 "the guest booking should exist");
         assertEquals(session.user().getEmail(), storedEmail(guest.bookingReference()),
@@ -111,10 +98,8 @@ class BookingOwnershipTest {
     }
 
     /**
-     * The idempotency hash covers holdId, userId and email rather than the
-     * hold alone. Without the user in it, this second call would find a
-     * matching hash on a finished claim, take the replay path, and hand user
-     * A's booking to user B.
+     * The idempotency hash covers holdId, userId and email. Without the user in it, this call would
+     * take the replay path and give user A's booking to user B.
      */
     @Test
     @DisplayName("the same key with a different user is reuse, not a replay")
@@ -127,20 +112,16 @@ class BookingOwnershipTest {
 
         idempotent.confirm(holdId, key, userA, null);
 
-        /* Same hold, not a second one. Two holds is what the existing reuse
-           test covers and it would pass whether or not the user is in the
-           hash; one hold leaves the user as the only thing that changed.
-           Nothing reaches the database on this call, which is why user B
-           never gets a row of its own. */
+        // Same hold, so the user is the only thing that changed. Nothing reaches the database on
+        // this call.
         assertThrows(IdempotencyKeyReusedException.class,
                 () -> idempotent.confirm(holdId, key, userB, null),
                 "a key tied to another account must be refused, never replayed");
     }
 
     /**
-     * The rule that a booking needs an owner or an address. The last step is
-     * the point: the refusal happens before anything is written, so the same
-     * hold is still good once an address is supplied.
+     * A booking needs an owner or an address. The refusal happens before anything is written, so
+     * the same hold is still good once an address is supplied.
      */
     @Test
     @DisplayName("a booking with no account and no address is refused before anything is written")
@@ -157,9 +138,8 @@ class BookingOwnershipTest {
 
 
     /**
-     * The boundary is the screening's start, so the same booking has to move
-     * from one list to the other when the start passes. Each list is asserted
-     * on both sides: "upcoming has it" alone would pass if upcoming returned
+     * The boundary is the screening's start, so a booking moves between lists when it passes. Both
+     * lists are asserted on both sides, since "upcoming has it" alone passes if upcoming returns
      * everything.
      */
     @Test
@@ -171,9 +151,8 @@ class BookingOwnershipTest {
         OffsetDateTime original = startOf(booked.showtimeId());
 
         try {
-            /* The premise: someAvailableSeat only offers screenings in the
-               future, so the booking starts out upcoming. The account is new,
-               so these are exact lists, not "contains". */
+            // The premise: someAvailableSeat only offers future screenings. The account is new, so
+            // the lists are exact.
             assertEquals(List.of(booked.bookingReference()),
                     references(bookings.upcomingForUser(userId)));
             assertTrue(bookings.pastForUser(userId).isEmpty(),
@@ -191,10 +170,8 @@ class BookingOwnershipTest {
     }
 
     /**
-     * Upcoming is soonest first, past is most recent first. The times are
-     * chosen so neither list matches booking order (booked_at DESC, which is
-     * what the old list used), so an ordering that came from the wrong column
-     * would fail rather than agree by accident.
+     * Upcoming is soonest first, past is most recent first. The times are chosen so neither matches
+     * booked_at order, so a wrong ordering column fails.
      */
     @Test
     @DisplayName("upcoming is soonest first and past is most recent first")
@@ -209,16 +186,15 @@ class BookingOwnershipTest {
         OffsetDateTime secondOriginal = startOf(second.showtimeId());
 
         try {
-            /* first was booked first and is the sooner screening, so soonest
-               first gives [first, second] where newest booking first would
-               give [second, first]. */
+            // first is the sooner screening, so soonest first gives [first, second] where newest
+            // booking first would give [second, first].
             startsInHours(first.showtimeId(), 24);
             startsInHours(second.showtimeId(), 48);
             assertEquals(List.of(first.bookingReference(), second.bookingReference()),
                     references(bookings.upcomingForUser(userId)));
 
-            /* first is now the more recent of the two past screenings, so
-               most recent first gives [first, second] again. */
+            // first is now the more recent past screening, so most recent first gives [first,
+            // second] again.
             startsInHours(first.showtimeId(), -24);
             startsInHours(second.showtimeId(), -48);
             assertEquals(List.of(first.bookingReference(), second.bookingReference()),
@@ -229,7 +205,6 @@ class BookingOwnershipTest {
         }
     }
 
-    // helpers
 
     private String freshEmail() {
         return "owner-" + UUID.randomUUID() + "@example.com";
@@ -239,7 +214,9 @@ class BookingOwnershipTest {
         return auth.signUp(new SignupRequest(email, PASSWORD, "Test User"));
     }
 
-    /** A guest hold on a fresh seat. Ownership is applied at confirm instead. */
+    /**
+     * A guest hold on a fresh seat. Ownership is applied at confirm.
+     */
     private UUID guestHold() {
         Target target = someAvailableSeat();
         HoldResponse hold = holds.claim(target.showtimeId(), List.of(target.seatId()), null);
@@ -251,9 +228,7 @@ class BookingOwnershipTest {
     }
 
     /**
-     * Read back from the column rather than the response, because
-     * BookingResponse deliberately does not expose the address. Direct SQL is
-     * the point here: the test is about what is in the row.
+     * Read from the column, because BookingResponse does not expose the address.
      */
     private String storedEmail(String reference) {
         return jdbc.sql("SELECT email FROM booking WHERE reference = :reference")
@@ -281,8 +256,7 @@ class BookingOwnershipTest {
 
 
     /**
-     * Books a seat on a screening other than the one given, so two bookings
-     * land on two screenings and their order can be told apart.
+     * Books on a different screening, so the two bookings' order can be told apart.
      */
     private BookingResponse bookElsewhere(UUID userId, String email, long notShowtimeId) {
         Target target = jdbc.sql("""
@@ -311,9 +285,8 @@ class BookingOwnershipTest {
     }
 
     /**
-     * Moves a screening to now plus the given hours, in SQL. Same approach as
-     * PasswordResetTest: age the data rather than move the clock. The tests
-     * put the original time back, so the shared database ends up as it was.
+     * Moves a screening to now plus the given hours, in SQL, as PasswordResetTest does. Tests
+     * restore the time afterwards.
      */
     private void startsInHours(long showtimeId, int hours) {
         jdbc.sql("""

@@ -6,18 +6,10 @@ import java.time.LocalTime;
 import java.util.List;
 
 /**
- * The seeding schedule. In config rather than in the SQL string, for the same
- * reason the pricing bands are: these are numbers a human tunes for a demo,
- * and a number you have to recompile to change is a number nobody changes.
- *
- * slots binds as LocalTime rather than String so a typo fails at startup with
- * a parse error naming the property, instead of reaching Postgres as an
- * invalid cast inside a 20 line statement.
- *
- * The checks below run whenever the record is constructed, which is at
- * startup, enabled or not. Zero days or an empty slot list would not throw
- * anywhere later, it would quietly seed nothing, and a seeder that silently
- * does nothing is the exact failure this whole class exists to prevent.
+ * The seeding schedule, in config because these are numbers someone tunes for a demo. slots binds
+ * as LocalTime so a typo fails at startup with the property named. The checks run whenever the
+ * record is built, enabled or not: zero days or no slots would otherwise seed nothing without any
+ * error.
  */
 @ConfigurationProperties(prefix = "screenbook.seed")
 public record SeedProperties(

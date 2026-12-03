@@ -17,9 +17,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A booking never changes once written, so every column is updatable = false
- * and there is no @Version. Cancellation is out of scope, and if it arrives it
- * is a new row, not an edit.
+ * A booking never changes once written, so every column is updatable = false and there is no
+ * @Version. Cancellation would be a new row, not an edit.
  */
 @Entity
 @Table(name = "booking")
@@ -39,17 +38,15 @@ public class Booking {
     private Long showtimeId;
 
     /**
-     * Null for a guest booking. Set when someone was signed in at the moment
-     * they confirmed, which is what "my bookings" is built on.
+     * Null for a guest booking. Set when someone was signed in at the moment they confirmed; "my
+     * bookings" is built on it.
      */
     @Column(name = "user_id", updatable = false)
     private UUID userId;
 
     /**
-     * Null unless supplied. Only purpose is sending a confirmation; it is
-     * never used to decide who a booking belongs to, because an unverified
-     * address would let anyone claim someone else's history by signing up with
-     * their email.
+     * Null unless supplied, and only for sending a confirmation. Never used to decide ownership: an
+     * unverified address would let anyone claim another person's history by signing up with it.
      */
     @Column(updatable = false)
     private String email;
@@ -71,12 +68,9 @@ public class Booking {
     }
 
     /**
-     * Takes plain values rather than a SeatHold, so this package does not
-     * depend on the hold package.
-     *
-     * Prices arrive as a map from seat id to price so a seat cannot be listed
-     * twice by construction, and so the caller has to have resolved a price
-     * for every seat before it gets here.
+     * Takes plain values rather than a SeatHold, so this package does not depend on hold. Prices
+     * come as a map from seat id, so a seat cannot be listed twice and every seat must have a
+     * price.
      */
     public static Booking of(UUID holdId, Long showtimeId,
                              Map<Long, Integer> pricesBySeatId, String currency,
@@ -91,9 +85,8 @@ public class Booking {
         booking.currency = currency;
         booking.reference = reference;
         booking.userId = userId;
-        /* Normalised here rather than trusted from the caller, because the
-           CHECK on the column is what finally enforces it and the entity is
-           the last thing to touch the value before the INSERT. */
+        // Normalised here as well, because this is the last thing to touch the value before the
+        // CHECK on the column.
         booking.email = Emails.normalise(email);
         booking.bookedAt = now;
         pricesBySeatId.forEach((seatId, priceMinor) ->
@@ -110,14 +103,15 @@ public class Booking {
     public String getCurrency() { return currency; }
     public Instant getBookedAt() { return bookedAt; }
 
-    /** Unmodifiable: a booking's seats are fixed the moment it is written. */
+    /**
+     * Unmodifiable: seats are fixed once written.
+     */
     public Set<BookingSeat> getSeats() {
         return Set.copyOf(seats);
     }
 
     /**
-     * Derived, never stored. A stored total is a second place for the truth to
-     * live and a chance for it to drift from the lines it summarises.
+     * Derived, never stored, so it cannot drift from its lines.
      */
     public int totalMinor() {
         return seats.stream().mapToInt(BookingSeat::getPricePaidMinor).sum();

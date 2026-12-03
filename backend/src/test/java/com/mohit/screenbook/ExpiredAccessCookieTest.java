@@ -28,13 +28,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
 
 /**
- * The access cookie outlives its token so that expiry is a 401 and not a
- * silent downgrade to guest. These pin what that costs: the expired token is
- * rejected everywhere, so refresh must not look at it, and a refresh that
- * fails must clear it.
- *
- * Real HTTP on a random port. The behaviour under test is the filter chain,
- * which a service-level call never enters.
+ * The access cookie outlives its token so expiry is a 401, not a silent downgrade to guest. These
+ * pin the cost: the expired token is rejected everywhere, so refresh must not look at it, and a
+ * failed refresh must clear it. Real HTTP on a random port, since the filter chain is what is under
+ * test.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = RANDOM_PORT)
@@ -55,7 +52,7 @@ class ExpiredAccessCookieTest {
     @Test
     @DisplayName("an expired access cookie is a 401 even on a public endpoint")
     void expiredTokenIsNotAnonymous() throws Exception {
-        /* The control first, so the 401 below can only be the cookie. */
+        // The control first, so the 401 below can only be the cookie.
         assertEquals(200, get("/api/cinemas/cities", null).statusCode());
         assertEquals(401, get("/api/cinemas/cities", expiredAccessToken()).statusCode());
     }
@@ -80,7 +77,7 @@ class ExpiredAccessCookieTest {
         HttpResponse<String> response = refresh(expiredAccessToken(), "not-a-real-token");
 
         assertEquals(401, response.statusCode());
-        /* The controller's own answer, not the filter's. */
+        // The controller's answer, not the filter's.
         assertTrue(response.body().contains("invalid-refresh-token"), response.body());
         assertTrue(setCookie(response, "sb_access").contains("Max-Age=0"));
         assertTrue(setCookie(response, "sb_refresh").contains("Max-Age=0"));
@@ -107,7 +104,7 @@ class ExpiredAccessCookieTest {
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    /* Refresh is CSRF protected, so the token goes in a cookie and a header. */
+    // Refresh is CSRF protected, so the token goes in a cookie and a header.
     private HttpResponse<String> refresh(String accessToken, String refreshToken) throws Exception {
         HttpRequest request = HttpRequest
                 .newBuilder(URI.create("http://localhost:" + port + "/api/auth/refresh"))
