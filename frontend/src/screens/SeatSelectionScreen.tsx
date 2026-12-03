@@ -74,8 +74,7 @@ export function SeatSelectionScreen() {
     setLost([]);
     setProblem(null);
 
-        // Tapping a chosen seat removes it, from the middle too, since seats need not be
-        // adjacent.
+    // Tapping a chosen seat removes it, from the middle too, since seats need not be adjacent.
     if (selectedIds.has(seat.id)) {
       setSelected(selected.filter((s) => s.id !== seat.id));
       setNote(null);
@@ -85,7 +84,7 @@ export function SeatSelectionScreen() {
     if (selected.length >= maxSeats) {
       setNote(
         user
-                    ? `${maxSeats} seats per booking. Remove one to swap it.`
+          ? `${maxSeats} seats per booking. Remove one to swap it.`
           : `${maxSeats} seats per booking as a guest. Sign in for up to ${MAX_SEATS_MEMBER}, or remove one to swap it.`,
       );
       return;
@@ -134,8 +133,8 @@ export function SeatSelectionScreen() {
 
   return (
     <div className={styles.page}>
-            {/* Back to the cinema you came from. The showtime carries its cinemaId for this
-               reason, since the page is reachable by URL with nothing else. */}
+      {/* Back to the cinema you came from. The showtime carries its cinemaId for this reason, since
+         the page is reachable by URL with nothing else. */}
       <Link
         href={showtime ? `/cinemas/${showtime.cinemaId}` : "/"}
         className={styles.back}
@@ -143,7 +142,7 @@ export function SeatSelectionScreen() {
         ← {showtime ? "Back to this cinema" : "All cinemas"}
       </Link>
 
-            <div className={styles.header}>
+      <div className={styles.header}>
         {/* Always rendered. Poster draws a placeholder for a null path, so the column keeps its
            width while the screening loads and the title does not jump. */}
         <div className={styles.poster}>
@@ -184,7 +183,7 @@ export function SeatSelectionScreen() {
 
           {seats.data && (
             <>
-                            <SeatMap
+              <SeatMap
                 seats={seats.data.seats}
                 aisleAfter={seats.data.aisleAfter}
                 selectedIds={selectedIds}
@@ -225,7 +224,7 @@ export function SeatSelectionScreen() {
                         type="button"
                         className={styles.remove}
                         onClick={() => toggle(seat)}
-                                                disabled={holding}
+                        disabled={holding}
                         aria-label={`Remove seat ${seat.rowLabel}${seat.seatNumber}`}
                       >
                         ×
@@ -263,9 +262,8 @@ export function SeatSelectionScreen() {
             </button>
 
             <p className={styles.note}>
-              Seats have to be next to each other in one row, so groups sit
-              together. Holding keeps them for five minutes while you check out.
-              All of them or none: if one goes while you are choosing, nothing is
+              Holding keeps your seats for five minutes while you check out. All
+              of them or none: if one goes while you are choosing, nothing is
               held. Nothing is charged until you confirm.
             </p>
           </div>
