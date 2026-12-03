@@ -62,7 +62,6 @@
   }
 }
 
-/* Fills whatever it is placed in. The hero decides the size. */
 .map {
   width: 100%;
   height: 100%;

@@ -8,7 +8,6 @@
   font-size: 14px;
 }
 
-/* The 12px moved from .title to .header so the poster and heading share a top edge. */
 .header {
   display: flex;
   gap: 20px;
@@ -83,7 +82,6 @@
   gap: 2px;
 }
 
-/* Four columns: name, tier, price, remove. Price sizes to content so figures line up. */
 .pickedItem {
   display: grid;
   grid-template-columns: auto 1fr max-content 24px;

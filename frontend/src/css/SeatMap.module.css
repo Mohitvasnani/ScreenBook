@@ -56,7 +56,7 @@
 .blocks {
   display: flex;
   flex: 1;
-  gap: 14px; /* the walking aisles */
+  gap: 14px;
 }
 
 .block {
@@ -133,8 +133,6 @@
   color: var(--color-bg);
 }
 
-/* The stage */
-
 /* In fit the stage is the container, so nothing scrolls. In zoom it is as wide as 12 fixed seats
    need, and this scrolls. */
 .scroller {
@@ -148,8 +146,6 @@
 }
 
 @media (max-width: 639px) {
-  /* Zoom view */
-
   /* 44px is the usual minimum touch target, which is why this view exists: in fit, 12 seats on
      375px is about 26px each. */
   .zoom {
@@ -176,8 +172,6 @@
     flex: 0 0 var(--seat-size);
   }
 }
-
-/* Scroll track */
 
 /* Only when zoomed and the stage overflows. The wrapper is the touch target, the rail inside is
    what you see. */

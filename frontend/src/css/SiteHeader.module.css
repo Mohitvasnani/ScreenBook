@@ -61,7 +61,6 @@
   color: var(--color-accent);
 }
 
-/* Badges share everything but fill, so shared rules live in one place. */
 .badgeDemo,
 .badgeLive {
   display: inline-flex;
@@ -76,13 +75,11 @@
   letter-spacing: 0.04em;
 }
 
-/* Demo is quiet: outlined, so it reads as a label, not a claim. */
 .badgeDemo {
   border: 1px solid var(--color-line-strong);
   color: var(--color-n700);
 }
 
-/* Live is loud: solid ivory, since it means the seats are shared. */
 .badgeLive {
   background: var(--color-ink);
   color: var(--color-bg);

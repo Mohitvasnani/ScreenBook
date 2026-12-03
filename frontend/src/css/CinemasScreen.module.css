@@ -83,8 +83,6 @@
   color: var(--color-n700);
 }
 
-/* A segmented control: one container, two buttons, the active one inverted. align-self keeps it
-   content width. */
 .toggle {
   display: inline-flex;
   align-self: flex-start;
@@ -120,41 +118,6 @@
   color: var(--color-bg);
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* Translucent, since these sit over a planet. */
-.chip {
-  padding: 8px 14px;
-  border: 1px solid var(--color-n400);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
-  backdrop-filter: blur(6px);
-  color: var(--color-n700);
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.chip:hover {
-  color: var(--color-ink);
-}
-
-/* After .chipAll, so a selected All cities wins over the muted rule whatever the JSX order. */
-.chipAll {
-  color: var(--color-n500);
-}
-
-.chipOn,
-.chipOn:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent-tint);
-  color: var(--color-accent-deep);
-}
-
-/* A row of glass pills matching the toggle and search box. */
 .locate {
   display: flex;
   flex-wrap: wrap;
@@ -193,13 +156,11 @@
   cursor: default;
 }
 
-/* The icon keeps the accent so the row carries colour without the label shouting. */
 .locateIcon {
   flex: none;
   color: var(--color-accent);
 }
 
-/* Its own line below the pills: a sentence, not an action. */
 .locateNote {
   flex-basis: 100%;
   font-size: 13px;
@@ -282,7 +243,6 @@
   cursor: pointer;
 }
 
-/* The distance is the one number on the card worth reading precisely, so it gets the accent. */
 .badge {
   padding: 2px 8px;
   border: 1px solid var(--color-accent);
@@ -376,16 +336,6 @@
   .cardMeta {
     flex-wrap: wrap;
   }
-}
-
-/* Only when both countries show. Sits above a run of city sections. */
-.countryTitle {
-  margin: 48px 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-accent);
 }
 
 /* The film filter chip: the film, its description and the way out. Clamped to three lines so a

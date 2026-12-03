@@ -249,43 +249,12 @@
   color: var(--color-accent-deep);
 }
 
-.panel {
-    margin-top: 32px;
-    padding: 20px;
-    border: 1px solid var(--color-divider);
-    border-radius: var(--radius);
-  }
-  
-  .retry {
-    margin-top: 12px;
-    background: none;
-    border: 0;
-    padding: 0;
-    font-size: 14px;
-    color: var(--color-accent-deep);
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  
-  .skeletons {
-    margin-top: 32px;
-    display: grid;
-    gap: 16px;
-  }
-  
-  .skeleton {
-    height: 150px;
-    border-radius: var(--radius);
-    background: var(--color-n200);
-    animation: pulse 1.4s ease-in-out infinite;
-  }
-  
-  @keyframes pulse {
-    50% {
-      opacity: 0.45;
-    }
-  }
-  
+.skeletons {
+  margin-top: 32px;
+  display: grid;
+  gap: 16px;
+}
+
 @media (min-width: 640px) {
   .title {
     font-size: 40px;
@@ -315,5 +284,35 @@
 
   .filmTitle {
     font-size: 22px;
+  }
+
+  /* One time per row, full width: time and price on the left, screen and seats on the right. A
+     grid of narrow cards leaves empty columns when a film has one or two shows. */
+  .times {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .card,
+  .cardLow,
+  .cardGone {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 16px;
+    align-items: center;
+    padding: 12px 14px;
+  }
+
+  .cardTop {
+    grid-row: 1 / span 2;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .screenName,
+  .seats,
+  .seatsLow {
+    grid-column: 2;
+    text-align: right;
   }
 }

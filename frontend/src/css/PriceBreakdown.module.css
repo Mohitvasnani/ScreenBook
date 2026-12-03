@@ -30,7 +30,6 @@
     font-variant-numeric: tabular-nums;
   }
   
-/* The tier's name and subtotal, shown only when a hold spans tiers. */
 .heading {
   composes: row;
   font-weight: 600;

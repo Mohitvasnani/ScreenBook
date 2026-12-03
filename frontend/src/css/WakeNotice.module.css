@@ -95,7 +95,6 @@
   background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
-/* On a phone it centres along the bottom edge. */
 @media (max-width: 560px) {
   .toast {
     right: 16px;

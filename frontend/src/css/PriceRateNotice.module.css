@@ -20,7 +20,6 @@
     list-style: none;
   }
   
-  /* Each rule is its own chip, so four wrap cleanly on a phone. */
   .rule {
     display: flex;
     align-items: baseline;

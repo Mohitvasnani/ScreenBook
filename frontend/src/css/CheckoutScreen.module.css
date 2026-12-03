@@ -124,8 +124,6 @@
     }
   }
 
-/* Guest email field */
-
 .field {
   margin-top: 20px;
   display: flex;
@@ -141,18 +139,6 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--color-n700);
-}
-
-/* Says so in the label, since whether it is required is decided before anyone reads the hint. */
-.optional {
-  padding: 1px 7px;
-  border: 1px solid var(--color-n400);
-  border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  color: var(--color-n500);
 }
 
 .input {
@@ -189,8 +175,6 @@
   font-size: 14px;
   color: var(--color-n700);
 }
-/* Desktop */
-
 /* 900px is where a 640px summary plus a 300px action column stops being cramped. Below it the
    grid is one column. */
    @media (min-width: 900px) {

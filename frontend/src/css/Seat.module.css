@@ -58,9 +58,6 @@
   --seat-tint: var(--tier-executive);
 }
 
-/* States */
-
-/* Free: outline only, the one state with no mark. */
 .available {
   border-color: var(--seat-tint);
   color: var(--seat-tint);
@@ -108,8 +105,6 @@
   opacity: 0.65;
 }
 
-/* Marks */
-
 /* Held. A bar, not a cross, since held is temporary and booked is permanent. */
 .heldMark {
   width: 34%;
@@ -123,9 +118,6 @@
   color: var(--color-bg);
 }
 
-/* Silhouette */
-
-/* Premium gets a headrest bar and Executive armrests, so tier survives greyscale. */
 .headrest {
   position: absolute;
   bottom: 12%;
