@@ -9,3 +9,6 @@ HELP.md
 application-local.properties
 cinemas.json
 .env
+body.json
+login.json
+jar.txt
