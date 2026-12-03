@@ -19,18 +19,18 @@ type Attempt = LaneResult & { holdId?: string };
 const RACE_ORIGIN = { lat: 53.4084, lon: -2.9916 };
 
 export function RaceScreen() {
-    // This page is about one seat at one screening, so which building it is in proves nothing. It
-    // takes the first cinema rather than add a third select.
-     const cinemas = useApi(
-       () => api.nearestCinemas(RACE_ORIGIN.lat, RACE_ORIGIN.lon, 1),
-       "race-cinemas",
-     );
-     const cinemaId = cinemas.data?.[0]?.id;
-   
-     const showtimes = useApi(
-       () => (cinemaId ? api.listShowtimes(cinemaId) : Promise.resolve(null)),
-       `race-showtimes:${cinemaId ?? "none"}`,
-     );
+  // This page is about one seat at one screening, so which building it is in proves nothing. It
+  // takes the first cinema rather than add a third select.
+  const cinemas = useApi(
+    () => api.nearestCinemas(RACE_ORIGIN.lat, RACE_ORIGIN.lon, 1),
+    "race-cinemas",
+  );
+  const cinemaId = cinemas.data?.[0]?.id;
+
+  const showtimes = useApi(
+    () => (cinemaId ? api.listShowtimes(cinemaId) : Promise.resolve(null)),
+    `race-showtimes:${cinemaId ?? "none"}`,
+  );
 
   const [showtimeId, setShowtimeId] = useState<number | null>(null);
   const showtime = showtimes.data?.find((s) => s.id === showtimeId) ?? showtimes.data?.[0];
@@ -66,13 +66,13 @@ export function RaceScreen() {
     const attempt = async (): Promise<Attempt> => {
       const started = performance.now();
       try {
-               const hold = await api.createHold(showtime.id, [chosen.id]);
+        const hold = await api.createHold(showtime.id, [chosen.id]);
         return {
           status: 201,
           outcome: "won",
           ms: performance.now() - started,
           holdId: hold.holdId,
-                   body: `{"holdId":"${hold.holdId.slice(0, 8)}…","seat":"${seatNames(hold.seats)}","ttlSeconds":${hold.ttlSeconds}}`,
+          body: `{"holdId":"${hold.holdId.slice(0, 8)}…","seat":"${seatNames(hold.seats)}","ttlSeconds":${hold.ttlSeconds}}`,
         };
       } catch (err) {
         const ms = performance.now() - started;
@@ -108,8 +108,8 @@ export function RaceScreen() {
       <p className={styles.kicker}>FOR DEVELOPERS</p>
       <h1 className={styles.title}>The race</h1>
       <p className={styles.intro}>
-        Two people tap the same seat at the same moment. This page sends both hold
-        requests at once so you can watch exactly one of them win.
+        Two people tap the same seat at the same moment. This page sends both hold requests at once
+        so you can watch exactly one of them win.
       </p>
 
       {loadingFirst && (
@@ -119,49 +119,44 @@ export function RaceScreen() {
       )}
 
       {!loadingFirst && (
-      <div className={styles.controls}>
-        <label className={styles.field}>
-          Showtime
-          <select
-            className={styles.select}
-            value={showtime?.id ?? ""}
-            onChange={(e) => {
-              setShowtimeId(Number(e.target.value));
-              setSeatId(null);
-            }}
-          >
-            {(showtimes.data ?? []).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.filmTitle} · {clockTime(s.startsAt)} · {s.screenName}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className={styles.controls}>
+          <label className={styles.field}>
+            Showtime
+            <select
+              className={styles.select}
+              value={showtime?.id ?? ""}
+              onChange={(e) => {
+                setShowtimeId(Number(e.target.value));
+                setSeatId(null);
+              }}
+            >
+              {(showtimes.data ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.filmTitle} · {clockTime(s.startsAt)} · {s.screenName}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <label className={styles.field}>
-          Seat
-          <select
-            className={styles.select}
-            value={chosen?.id ?? ""}
-            onChange={(e) => setSeatId(Number(e.target.value))}
-          >
-            {free.slice(0, 40).map((s) => (
-              <option key={s.id} value={s.id}>
-                {seatLabel(s.rowLabel, s.seatNumber)} · currently free
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className={styles.field}>
+            Seat
+            <select
+              className={styles.select}
+              value={chosen?.id ?? ""}
+              onChange={(e) => setSeatId(Number(e.target.value))}
+            >
+              {free.slice(0, 40).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {seatLabel(s.rowLabel, s.seatNumber)} · currently free
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <button
-          type="button"
-          className={styles.fire}
-          onClick={fire}
-          disabled={firing || !chosen}
-        >
-          {firing ? "Firing..." : "Fire both requests"}
-        </button>
-      </div>
+          <button type="button" className={styles.fire} onClick={fire} disabled={firing || !chosen}>
+            {firing ? "Firing..." : "Fire both requests"}
+          </button>
+        </div>
       )}
 
       <div className={styles.lanes}>
@@ -175,15 +170,14 @@ export function RaceScreen() {
         <p className={styles.caveatBody}>
           {IS_MOCK ? (
             <>
-              A mock server in this browser settles the race. This proves the UI
-              handles a 409. <strong>It proves nothing about database locking.</strong>{" "}
-              Switch to live to test the real API.
+              A mock server in this browser settles the race. This proves the UI handles a 409.{" "}
+              <strong>It proves nothing about database locking.</strong> Switch to live to test the
+              real API.
             </>
           ) : (
             <>
-              Both requests reached the real API. One 201 and one 409 means the
-              database turned down the second hold. Run it a few times: the winner
-              may change but the count should not.
+              Both requests reached the real API. One 201 and one 409 means the database turned down
+              the second hold. Run it a few times: the winner may change but the count should not.
             </>
           )}
         </p>

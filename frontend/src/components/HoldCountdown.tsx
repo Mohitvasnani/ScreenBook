@@ -51,11 +51,7 @@ export function HoldCountdown({
       <div className={styles.head}>
         <p className={styles.label}>
           <span aria-hidden>{expired ? "⊗" : urgent ? "⧗" : "◷"}</span>
-          {expired
-            ? "Hold ended"
-            : urgent
-              ? "Under a minute left"
-              : `${seatName} is held for you`}
+          {expired ? "Hold ended" : urgent ? "Under a minute left" : `${seatName} is held for you`}
         </p>
 
         <p
@@ -72,10 +68,7 @@ export function HoldCountdown({
       {urgent ? (
         <div aria-hidden className={styles.ticks}>
           {Array.from({ length: 12 }, (_, i) => (
-            <span
-              key={i}
-              className={i < Math.ceil(left / 5) ? styles.tickOn : styles.tickOff}
-            />
+            <span key={i} className={i < Math.ceil(left / 5) ? styles.tickOn : styles.tickOff} />
           ))}
         </div>
       ) : (

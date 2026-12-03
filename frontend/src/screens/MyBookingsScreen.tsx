@@ -21,8 +21,8 @@ export function MyBookingsScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>My bookings</h1>
       <p className={styles.lede}>
-        Every booking stays readable by its reference, so these links work
-        whether or not you are signed in.
+        Every booking stays readable by its reference, so these links work whether or not you are
+        signed in.
       </p>
 
       <BookingSection
@@ -43,11 +43,10 @@ export function MyBookingsScreen() {
           here and concludes their booking is gone. It is not: it is reachable
           by its reference, and these lists match on the account only. */}
       <p className={styles.footnote}>
-        Bookings made as a guest do not appear here, even if you used this email
-        address at checkout. An address nobody has verified is not proof of
-        ownership, so matching on it would let anyone read a stranger&apos;s
-        history by signing up with their email. Guest bookings stay reachable by
-        their reference.
+        Bookings made as a guest do not appear here, even if you used this email address at
+        checkout. An address nobody has verified is not proof of ownership, so matching on it would
+        let anyone read a stranger&apos;s history by signing up with their email. Guest bookings
+        stay reachable by their reference.
       </p>
 
       <Link href="/account" className={styles.back}>
@@ -96,10 +95,7 @@ function BookingSection({
       <ul className={styles.list}>
         {bookings.map((booking) => (
           <li key={booking.bookingReference}>
-            <Link
-              href={`/bookings/${booking.bookingReference}`}
-              className={styles.item}
-            >
+            <Link href={`/bookings/${booking.bookingReference}`} className={styles.item}>
               <div className={styles.itemTop}>
                 <span className={styles.itemTitle}>{booking.filmTitle}</span>
                 <span className={`${styles.itemTotal} tnum`}>
@@ -108,8 +104,7 @@ function BookingSection({
               </div>
               <p className={styles.itemMeta}>
                 {dayAndTime(booking.startsAt)} · {booking.screenName} ·{" "}
-                {booking.seats.length === 1 ? "seat" : "seats"}{" "}
-                {seatNames(booking.seats)}
+                {booking.seats.length === 1 ? "seat" : "seats"} {seatNames(booking.seats)}
               </p>
               <p className={styles.itemRef}>{booking.bookingReference}</p>
             </Link>

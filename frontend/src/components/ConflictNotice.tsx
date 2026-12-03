@@ -30,8 +30,7 @@ export function ConflictNotice({
           <li key={seat.seatId}>
             <StatusPill tone={seat.status === "BOOKED" ? "critical" : "warning"}>
               {seat.rowLabel}
-              {seat.seatNumber} ·{" "}
-              {seat.status === "BOOKED" ? "booked" : "held by someone else"}
+              {seat.seatNumber} · {seat.status === "BOOKED" ? "booked" : "held by someone else"}
             </StatusPill>
           </li>
         ))}

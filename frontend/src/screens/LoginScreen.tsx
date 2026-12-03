@@ -56,10 +56,10 @@ export function LoginScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Accounts are off in demo mode</h1>
         <p className={styles.lede}>
-          A session here is an httpOnly cookie with CSRF protection and refresh
-          rotation, and a service worker cannot reproduce any of the three.
-          Mocking it would be a different mechanism wearing the same screens, so
-          it is deliberately absent. Point the app at the live API to sign in.
+          A session here is an httpOnly cookie with CSRF protection and refresh rotation, and a
+          service worker cannot reproduce any of the three. Mocking it would be a different
+          mechanism wearing the same screens, so it is deliberately absent. Point the app at the
+          live API to sign in.
         </p>
         <Link href="/" className={styles.secondary}>
           ← All showtimes
@@ -72,8 +72,8 @@ export function LoginScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>Sign in</h1>
       <p className={styles.lede}>
-        An account keeps your bookings together and raises the limit from three
-        seats to six. You can always book as a guest instead.
+        An account keeps your bookings together and raises the limit from three seats to six. You
+        can always book as a guest instead.
       </p>
 
       <form className={styles.form} onSubmit={submit} noValidate={false}>
@@ -104,7 +104,7 @@ export function LoginScreen() {
           <label className={styles.label} htmlFor="password">
             Password
           </label>
-                    <PasswordInput
+          <PasswordInput
             id="password"
             className={styles.input}
             value={password}
@@ -124,8 +124,7 @@ export function LoginScreen() {
       </form>
 
       <p className={styles.alt}>
-        No account?{" "}
-        <Link href={`/signup?next=${encodeURIComponent(next)}`}>Create one</Link>
+        No account? <Link href={`/signup?next=${encodeURIComponent(next)}`}>Create one</Link>
         {" · "}
         <Link href="/forgot-password">Forgot your password?</Link>
       </p>

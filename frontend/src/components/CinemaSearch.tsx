@@ -68,10 +68,7 @@ export function CinemaSearch({
   // useApi has no "do not fetch yet", so under two characters it resolves an empty list. A failed
   // film search is dropped on purpose: cities and cinemas still work.
   const filmFetch = useApi<FilmSuggestion[]>(
-    () =>
-      settled.length < 2
-        ? Promise.resolve([])
-        : api.suggestFilms(settled, country),
+    () => (settled.length < 2 ? Promise.resolve([]) : api.suggestFilms(settled, country)),
     `films:${settled}:${country}`,
   );
 
@@ -193,9 +190,7 @@ export function CinemaSearch({
         aria-expanded={expanded}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={
-          expanded ? `${listId}-${active}` : undefined
-        }
+        aria-activedescendant={expanded ? `${listId}-${active}` : undefined}
         aria-label="Search cities, films and cinemas"
         placeholder={
           selectedCity ? `Showing ${selectedCity}. Search again` : "Search a city, film or cinema"
@@ -213,9 +208,7 @@ export function CinemaSearch({
 
       {/* Always rendered, so a screen reader has something to announce into. */}
       <div className={styles.status} role="status" aria-live="polite">
-        {needle.length >= 2 && results.length === 0
-          ? "Nothing matches that."
-          : ""}
+        {needle.length >= 2 && results.length === 0 ? "Nothing matches that." : ""}
       </div>
 
       {expanded && (
@@ -226,10 +219,8 @@ export function CinemaSearch({
               id={`${listId}-${index}`}
               role="option"
               aria-selected={index === active}
-              className={
-                index === active ? `${styles.option} ${styles.optionOn}` : styles.option
-              }
-                            onMouseDown={(event) => {
+              className={index === active ? `${styles.option} ${styles.optionOn}` : styles.option}
+              onMouseDown={(event) => {
                 // Keeps focus in the input, so the outside-press handler does not race the pick.
                 event.preventDefault();
               }}
@@ -240,9 +231,8 @@ export function CinemaSearch({
                 <>
                   <span className={styles.name}>{result.city.city}</span>
                   <span className={styles.meta}>
-                    {result.city.cinemaCount}{" "}
-                    {result.city.cinemaCount === 1 ? "cinema" : "cinemas"} ·{" "}
-                    {result.city.state}
+                    {result.city.cinemaCount} {result.city.cinemaCount === 1 ? "cinema" : "cinemas"}{" "}
+                    · {result.city.state}
                   </span>
                 </>
               ) : result.kind === "film" ? (

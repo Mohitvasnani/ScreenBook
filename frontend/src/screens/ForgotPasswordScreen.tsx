@@ -36,9 +36,8 @@ export function ForgotPasswordScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Accounts are off in demo mode</h1>
         <p className={styles.lede}>
-          Password reset needs a real session and a real mail sender, and a
-          service worker can reproduce neither. Point the app at the live API to
-          use it.
+          Password reset needs a real session and a real mail sender, and a service worker can
+          reproduce neither. Point the app at the live API to use it.
         </p>
         <Link href="/" className={styles.secondary}>
           ← All showtimes
@@ -55,8 +54,8 @@ export function ForgotPasswordScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Check your email</h1>
         <p className={styles.lede}>
-          If {email} has an account, a reset link is on its way. It is good for
-          thirty minutes and can be used once. Nothing has changed yet.
+          If {email} has an account, a reset link is on its way. It is good for thirty minutes and
+          can be used once. Nothing has changed yet.
         </p>
         <p className={styles.alt}>
           <Link href="/login">Back to sign in</Link>
@@ -69,8 +68,7 @@ export function ForgotPasswordScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>Reset your password</h1>
       <p className={styles.lede}>
-        Tell us the address on your account and we will send a link to set a new
-        password.
+        Tell us the address on your account and we will send a link to set a new password.
       </p>
 
       <form className={styles.form} onSubmit={submit}>

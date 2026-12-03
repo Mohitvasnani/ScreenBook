@@ -167,9 +167,7 @@ export function SeatMap({
     // Only once a move is possible, so Arrow at the edge still scrolls the page.
     event.preventDefault();
     setFocusedId(target.id);
-    gridRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-seat-id="${target.id}"]`)
-      ?.focus();
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-seat-id="${target.id}"]`)?.focus();
   }
 
   // Keeps the tab stop where focus actually landed, so arrow keys continue from the right place.
@@ -179,8 +177,7 @@ export function SeatMap({
   }
 
   // Every seat in a row shares its tier, so the first one speaks for the row.
-  const tierOfRow = (label: string): Tier | null =>
-    rows.get(label)?.[0]?.tier ?? null;
+  const tierOfRow = (label: string): Tier | null => rows.get(label)?.[0]?.tier ?? null;
 
   return (
     <div className={`${styles.root} ${zoomed ? styles.zoom : ""}`}>
@@ -204,8 +201,17 @@ export function SeatMap({
               preserveAspectRatio="none"
               fill="none"
             >
-              <path d="M8 40 Q280 0 552 40 L552 50 L8 50 Z" fill="currentColor" fillOpacity="0.08" />
-              <path d="M8 40 Q280 0 552 40" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+              <path
+                d="M8 40 Q280 0 552 40 L552 50 L8 50 Z"
+                fill="currentColor"
+                fillOpacity="0.08"
+              />
+              <path
+                d="M8 40 Q280 0 552 40"
+                stroke="currentColor"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
             </svg>
             <span className={styles.screen}>SCREEN</span>
           </div>
@@ -223,8 +229,7 @@ export function SeatMap({
               const tier = tierOfRow(rowLabel);
               // A cross-aisle goes wherever the tier changes, the front row included, which
               // labels the cheapest tier.
-              const tierStarts =
-                tier !== null && (i === 0 || tierOfRow(rowLabels[i - 1]) !== tier);
+              const tierStarts = tier !== null && (i === 0 || tierOfRow(rowLabels[i - 1]) !== tier);
 
               return (
                 <Fragment key={rowLabel}>
@@ -234,7 +239,7 @@ export function SeatMap({
                       style={{ ["--tier-color" as string]: TIERS[tier].cssVar }}
                     >
                       <span className={styles.aisleRule} />
-                                           <span className={styles.aisleLabel}>{bandLabel(seats, tier)}</span>
+                      <span className={styles.aisleLabel}>{bandLabel(seats, tier)}</span>
                       <span className={styles.aisleRule} />
                     </div>
                   )}
@@ -353,10 +358,7 @@ function bandLabel(seats: SeatType[], tier: Tier): string {
   // fallback.
   const name = (first.tierName || TIERS[tier].label).toUpperCase();
 
-  const lowest = inBand.reduce(
-    (low, seat) => Math.min(low, seat.priceMinor),
-    first.priceMinor,
-  );
+  const lowest = inBand.reduce((low, seat) => Math.min(low, seat.priceMinor), first.priceMinor);
   const varies = inBand.some((seat) => seat.priceMinor !== lowest);
 
   return `${name} · ${varies ? "from " : ""}${money(lowest, first.currency)}`;

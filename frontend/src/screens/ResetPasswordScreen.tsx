@@ -53,9 +53,8 @@ export function ResetPasswordScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Accounts are off in demo mode</h1>
         <p className={styles.lede}>
-          Password reset needs a real session and a real mail sender, and a
-          service worker can reproduce neither. Point the app at the live API to
-          use it.
+          Password reset needs a real session and a real mail sender, and a service worker can
+          reproduce neither. Point the app at the live API to use it.
         </p>
         <Link href="/" className={styles.secondary}>
           ← All showtimes
@@ -71,8 +70,8 @@ export function ResetPasswordScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>That link is incomplete</h1>
         <p className={styles.lede}>
-          Reset links carry a one-time token and this one has none, which
-          usually means it was cut short on the way. Ask for a fresh one.
+          Reset links carry a one-time token and this one has none, which usually means it was cut
+          short on the way. Ask for a fresh one.
         </p>
         <p className={styles.alt}>
           <Link href="/forgot-password">Send a new link</Link>
@@ -89,8 +88,8 @@ export function ResetPasswordScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Password changed</h1>
         <p className={styles.lede}>
-          You have been signed out everywhere, including anywhere you had left
-          yourself signed in. Sign in with the new password to carry on.
+          You have been signed out everywhere, including anywhere you had left yourself signed in.
+          Sign in with the new password to carry on.
         </p>
         <p className={styles.alt}>
           <Link href="/login">Sign in</Link>
@@ -103,8 +102,7 @@ export function ResetPasswordScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>Choose a new password</h1>
       <p className={styles.lede}>
-        This link works once. Setting a password here signs you out of every
-        other session.
+        This link works once. Setting a password here signs you out of every other session.
       </p>
 
       <form className={styles.form} onSubmit={submit}>
@@ -118,7 +116,7 @@ export function ResetPasswordScreen() {
           <label className={styles.label} htmlFor="password">
             New password
           </label>
-                    <PasswordInput
+          <PasswordInput
             id="password"
             className={styles.input}
             value={password}

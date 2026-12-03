@@ -31,8 +31,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
       <div className={styles.page}>
         <h1 className={styles.title}>Not available in demo mode</h1>
         <p className={styles.lede}>
-          There are no accounts here, so there is nothing for this page to show.
-          Sending you to a sign-in form that also does not work would be worse.
+          There are no accounts here, so there is nothing for this page to show. Sending you to a
+          sign-in form that also does not work would be worse.
         </p>
         <Link href="/" className={styles.back}>
           ← All showtimes

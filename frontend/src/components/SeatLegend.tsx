@@ -25,7 +25,7 @@ export function SeatLegend() {
           {item.label}
         </li>
       ))}
-           <li className={styles.hint}>Arrow keys move · Enter selects</li>
+      <li className={styles.hint}>Arrow keys move · Enter selects</li>
     </ul>
   );
 }

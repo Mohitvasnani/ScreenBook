@@ -32,19 +32,14 @@ export const metadata: Metadata = {
   // Open Graph image URLs must be absolute. Without metadataBase, Next resolves them against
   // localhost and the card breaks wherever it is shared. The env var lets a preview deploy
   // advertise itself.
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://screenbook.vercel.app",
-  ),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://screenbook.vercel.app"),
   title: "ScreenBook",
   description: "Cinema seat booking: two people claim the same seat, exactly one wins.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${archivo.variable} ${inter.variable} ${jetbrains.variable}`}
-    >
+    <html lang="en" className={`${archivo.variable} ${inter.variable} ${jetbrains.variable}`}>
       <body>
         <MockProvider>
           {/* Inside MockProvider, so nothing that fetches mounts before the worker is

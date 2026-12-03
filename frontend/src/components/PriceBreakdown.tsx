@@ -20,25 +20,14 @@ function signed(minor: number, currency: string): string {
   return `${sign}${money(Math.abs(minor), currency)}`;
 }
 
-export function PriceBreakdown({
-  groups,
-  currency,
-}: {
-  groups: PricingGroup[];
-  currency: string;
-}) {
+export function PriceBreakdown({ groups, currency }: { groups: PricingGroup[]; currency: string }) {
   // A heading per tier only when there is more than one.
   const showHeadings = groups.length > 1;
 
   return (
     <>
       {groups.map((group) => (
-        <TierBlock
-          key={group.tier}
-          group={group}
-          currency={currency}
-          heading={showHeadings}
-        />
+        <TierBlock key={group.tier} group={group} currency={currency} heading={showHeadings} />
       ))}
     </>
   );
@@ -82,9 +71,7 @@ function TierBlock({
         <div key={rule.code} className={styles.row}>
           <dt className={styles.label}>
             {rule.label}
-            <span className={`${styles.percent} tnum`}>
-              {percent(rule.basisPoints)}
-            </span>
+            <span className={`${styles.percent} tnum`}>{percent(rule.basisPoints)}</span>
           </dt>
           <dd className={`${styles.amount} tnum`}>
             {signed(rule.adjustmentMinor * group.seatCount, currency)}

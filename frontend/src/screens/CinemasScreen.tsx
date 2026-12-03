@@ -15,20 +15,14 @@ import { api } from "@/services/apiClient";
 import type { Cinema, CinemaCity, CinemasWithin, FilmSuggestion } from "@/types/api";
 import { distance, money } from "@/utils/format";
 import { MARKETS, type Market } from "@/utils/markets";
-import {
-  metresBetween,
-  pickCinemas,
-  ROUTE_LABELS,
-  routeFigure,
-  type Route,
-} from "@/utils/routes";
+import { metresBetween, pickCinemas, ROUTE_LABELS, routeFigure, type Route } from "@/utils/routes";
 
 // Loaded on demand: MapLibre is large and needs a browser window, so it stays out of other pages'
 // bundles.
-const CinemaMap = dynamic(
-  () => import("@/components/CinemaMap").then((m) => m.CinemaMap),
-  { ssr: false, loading: () => null },
-);
+const CinemaMap = dynamic(() => import("@/components/CinemaMap").then((m) => m.CinemaMap), {
+  ssr: false,
+  loading: () => null,
+});
 // 10 km is the middle option because it matches the server's default radius.
 const RADII = [5_000, 10_000, 15_000] as const;
 const DEFAULT_MARKET: Market = "GB";
@@ -51,7 +45,10 @@ function currentPosition(): Promise<GeolocationPosition> {
 
 // Plain messages per error code. Code 1 is a choice, not a failure, so it gets no nagging.
 function geolocationMessage(error: unknown): string {
-  if (typeof GeolocationPositionError !== "undefined" && error instanceof GeolocationPositionError) {
+  if (
+    typeof GeolocationPositionError !== "undefined" &&
+    error instanceof GeolocationPositionError
+  ) {
     switch (error.code) {
       case error.PERMISSION_DENIED:
         return "Location is off for this site, so pick a city instead.";
@@ -101,17 +98,15 @@ export function CinemasScreen() {
   // The clicked cinema. attempt counts clicks so clicking again retries a failed route.
   const [selected, setSelected] = useState<{ id: number; attempt: number } | null>(null);
   const [city, setCity] = useState<string | null>(null);
-  
+
   // What the camera should frame. The last action sets it, since props alone cannot say whether
-    // a city or a radius came last.
+  // a city or a radius came last.
   const [focus, setFocus] = useState<"selection" | "radius">("selection");
 
-    // Location and radius are separate state, so changing the radius does not ask the browser for
-    // location again.
+  // Location and radius are separate state, so changing the radius does not ask the browser for
+  // location again.
   // The origin carries its own label (you, or a city name), so the sentence never has to guess.
-  const [origin, setOrigin] = useState<
-    { lat: number; lon: number; label: string } | null
-  >(null);
+  const [origin, setOrigin] = useState<{ lat: number; lon: number; label: string } | null>(null);
   const [radius, setRadius] = useState<number>(10_000);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -123,9 +118,7 @@ export function CinemasScreen() {
     loading: withinLoading,
   } = useApi<CinemasWithin | null>(
     () =>
-      origin === null
-        ? Promise.resolve(null)
-        : api.cinemasWithin(origin.lat, origin.lon, radius),
+      origin === null ? Promise.resolve(null) : api.cinemasWithin(origin.lat, origin.lon, radius),
     origin === null ? "within:idle" : `within:${origin.lat},${origin.lon},${radius}`,
   );
 
@@ -206,10 +199,7 @@ export function CinemasScreen() {
   );
 
   // Memoised so the map's update effect does not re-run on every keystroke.
-  const inRadiusIds = useMemo(
-    () => (within?.cinemas ?? []).map((cinema) => cinema.id),
-    [within],
-  );
+  const inRadiusIds = useMemo(() => (within?.cinemas ?? []).map((cinema) => cinema.id), [within]);
 
   // The three picks, memoised because the map depends on the array.
   const picks = useMemo(() => pickCinemas(within?.cinemas ?? []), [within]);
@@ -223,9 +213,7 @@ export function CinemasScreen() {
     for (const cinema of within?.cinemas ?? []) {
       const kinds = kindsById.get(cinema.id);
       const price =
-        cinema.fromPriceMinor === null
-          ? null
-          : money(cinema.fromPriceMinor, cinema.currency);
+        cinema.fromPriceMinor === null ? null : money(cinema.fromPriceMinor, cinema.currency);
 
       if (kinds) {
         const label = kinds.map((kind) => ROUTE_LABELS[kind]).join(", ");
@@ -299,10 +287,7 @@ export function CinemasScreen() {
 
   // Matched on country as well as name, because two cities can share a name across countries.
   const selectedCityRow = useMemo<CinemaCity | null>(
-    () =>
-      cities.find(
-        (row) => row.city === city && row.country === market,
-      ) ?? null,
+    () => cities.find((row) => row.city === city && row.country === market) ?? null,
     [cities, city, market],
   );
 
@@ -346,13 +331,9 @@ export function CinemasScreen() {
           <div className={styles.panelInner}>
             <span className={styles.eyebrow}>Cinemas</span>
 
-            <h1 className={styles.title}>
-              Find a cinema in {sentence}
-            </h1>
+            <h1 className={styles.title}>Find a cinema in {sentence}</h1>
 
-            <p className={styles.subtitle}>
-              Pick a city on the map or browse the list below.
-            </p>
+            <p className={styles.subtitle}>Pick a city on the map or browse the list below.</p>
 
             {/* aria-pressed, not a radio group: these buttons change the page, and pressing the
                pressed one clears it. */}
@@ -362,9 +343,7 @@ export function CinemasScreen() {
                   key={option.id}
                   type="button"
                   className={
-                    option.id === market
-                      ? `${styles.segment} ${styles.segmentOn}`
-                      : styles.segment
+                    option.id === market ? `${styles.segment} ${styles.segmentOn}` : styles.segment
                   }
                   aria-pressed={option.id === market}
                   onClick={() => chooseMarket(option.id)}
@@ -387,9 +366,7 @@ export function CinemasScreen() {
             {film && (
               <div className={styles.filmNote}>
                 <span className={styles.filmNoteTitle}>Showing {film.title}</span>
-                {film.overview && (
-                  <p className={styles.filmNoteText}>{film.overview}</p>
-                )}
+                {film.overview && <p className={styles.filmNoteText}>{film.overview}</p>}
                 <button
                   type="button"
                   className={styles.locateButton}
@@ -404,7 +381,7 @@ export function CinemasScreen() {
             )}
 
             <div className={styles.locate}>
-                            <button
+              <button
                 type="button"
                 className={styles.locateButton}
                 onClick={locate}
@@ -483,9 +460,7 @@ export function CinemasScreen() {
                       key={metres}
                       type="button"
                       className={
-                        metres === radius
-                          ? `${styles.segment} ${styles.segmentOn}`
-                          : styles.segment
+                        metres === radius ? `${styles.segment} ${styles.segmentOn}` : styles.segment
                       }
                       aria-pressed={metres === radius}
                       onClick={() => {
@@ -500,7 +475,6 @@ export function CinemasScreen() {
               )}
             </div>
 
-            
             <RouteLegend
               picks={picks}
               note={routeNote}
@@ -516,14 +490,15 @@ export function CinemasScreen() {
             {/* The map canvas cannot be read aloud, so the same cinemas are listed below as
                links. */}
             <p className={styles.note}>
-              The map shows a pin for every city in {sentence}, and the cinemas appear as you zoom in. Pick a city to list its cinemas below as links.
+              The map shows a pin for every city in {sentence}, and the cinemas appear as you zoom
+              in. Pick a city to list its cinemas below as links.
             </p>
           </div>
         </div>
       </section>
 
       <div className={styles.page}>
-                {origin !== null && (
+        {origin !== null && (
           <section className={styles.group}>
             <h2 className={styles.groupTitle}>
               Within {radius / 1000} km of {origin.label}
@@ -535,9 +510,7 @@ export function CinemasScreen() {
               </div>
             )}
 
-            {withinError && (
-              <ErrorState error={withinError} title="Could not search near you." />
-            )}
+            {withinError && <ErrorState error={withinError} title="Could not search near you." />}
 
             {/* An empty radius gets a sentence and a card. radiusMetres is what the server
                actually searched, after clamping. */}
@@ -583,9 +556,7 @@ export function CinemasScreen() {
           </div>
         )}
 
-        {error && (
-          <ErrorState error={error} title="Could not load cinemas." onRetry={reload} />
-        )}
+        {error && <ErrorState error={error} title="Could not load cinemas." onRetry={reload} />}
 
         {!loading && !error && visible.length === 0 && (
           <EmptyState

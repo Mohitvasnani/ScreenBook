@@ -81,8 +81,8 @@ function WakeWatcher() {
       <div className={styles.body}>
         <strong className={styles.lead}>Waking the server</strong>
         <p className={styles.rest}>
-          It runs on a free tier that sleeps when idle, so the first load can take 2 to 3
-          minutes. The page loads by itself when it is ready.
+          It runs on a free tier that sleeps when idle, so the first load can take 2 to 3 minutes.
+          The page loads by itself when it is ready.
         </p>
         <div className={styles.footer}>
           <span className={`${styles.clock} tnum`}>{mmss(elapsed)}</span>

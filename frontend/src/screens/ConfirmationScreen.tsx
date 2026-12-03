@@ -11,10 +11,7 @@ import { dayAndTime, money } from "@/utils/format";
 
 export function ConfirmationScreen() {
   const reference = String(useParams().reference);
-  const { data, error, loading } = useApi(
-    () => api.getBooking(reference),
-    `booking:${reference}`,
-  );
+  const { data, error, loading } = useApi(() => api.getBooking(reference), `booking:${reference}`);
 
   const [copied, setCopied] = useState(false);
 
@@ -70,7 +67,7 @@ export function ConfirmationScreen() {
         {/* The perforation. It's a ticket, so it should look like it tears. */}
         <div aria-hidden className={styles.perforation} />
 
-                <dl className={styles.details}>
+        <dl className={styles.details}>
           <Row label="Film" value={data.filmTitle} />
           <Row label="When" value={dayAndTime(data.startsAt)} />
           <Row label="Screen" value={data.screenName} />

@@ -53,14 +53,11 @@ export function ShowtimesScreen() {
 
   // The last day that finished loading, kept on screen while the next loads so the page does not
   // collapse to skeletons. Set during render, React's pattern for state that follows state.
-  const [held, setHeld] = useState<{ cinemaId: number; list: Showtime[] } | null>(
-    null,
-  );
+  const [held, setHeld] = useState<{ cinemaId: number; list: Showtime[] } | null>(null);
   if (date !== null && showtimes.data && held?.list !== showtimes.data) {
     setHeld({ cinemaId, list: showtimes.data });
   }
-  const list =
-    showtimes.data ?? (held?.cinemaId === cinemaId ? held.list : null);
+  const list = showtimes.data ?? (held?.cinemaId === cinemaId ? held.list : null);
 
   // The API returns a flat list; the screen groups it under each film.
   const byFilm = new Map<string, Showtime[]>();
@@ -75,13 +72,10 @@ export function ShowtimesScreen() {
   const today = zone ? dateAt(new Date().toISOString(), zone) : null;
 
   const heading =
-    date === null
-      ? null
-      : dayWords(date, { weekday: "long", day: "numeric", month: "long" });
+    date === null ? null : dayWords(date, { weekday: "long", day: "numeric", month: "long" });
 
   const error = cinema.error ?? days.error ?? showtimes.error;
-  const loading =
-    cinema.loading || days.loading || (date !== null && showtimes.loading);
+  const loading = cinema.loading || days.loading || (date !== null && showtimes.loading);
   // True when what is on screen belongs to the previously selected day.
   const stale = loading && list !== null && list.length > 0;
   const nothingOn = !loading && !error && (showtimes.data?.length ?? 0) === 0;
@@ -97,9 +91,7 @@ export function ShowtimesScreen() {
         <span>{cinema.data?.city ?? "Loading"}</span>
         {/* The cinema is a real OpenStreetMap building. Its schedule is invented by the seeder,
            and the page says so before the times. */}
-        <span className={styles.demoNote}>
-          Demo data, not this cinema&apos;s real schedule
-        </span>
+        <span className={styles.demoNote}>Demo data, not this cinema&apos;s real schedule</span>
       </div>
 
       {dayList.length > 0 && (
@@ -115,8 +107,7 @@ export function ShowtimesScreen() {
             {dayList.map((day, index) => {
               const month = dayWords(day.date, { month: "short" });
               const newMonth =
-                index === 0 ||
-                day.date.slice(0, 7) !== dayList[index - 1].date.slice(0, 7);
+                index === 0 || day.date.slice(0, 7) !== dayList[index - 1].date.slice(0, 7);
               const count = `${day.showtimes} ${day.showtimes === 1 ? "show" : "shows"}`;
 
               return (
@@ -136,13 +127,9 @@ export function ShowtimesScreen() {
                     })}, ${count}`}
                   >
                     <span className={styles.dayName}>
-                      {day.date === today
-                        ? "Today"
-                        : dayWords(day.date, { weekday: "short" })}
+                      {day.date === today ? "Today" : dayWords(day.date, { weekday: "short" })}
                     </span>
-                    <span className={styles.dayDate}>
-                      {dayWords(day.date, { day: "numeric" })}
-                    </span>
+                    <span className={styles.dayDate}>{dayWords(day.date, { day: "numeric" })}</span>
                     <span className={styles.dayCount}>{count}</span>
                   </ToggleGroup.Item>
                 </Fragment>
@@ -183,10 +170,7 @@ export function ShowtimesScreen() {
       {/* A real cinema with nothing scheduled is a different answer from one that does not
          exist, which is a 404 shown above as an error. */}
       {nothingOn && (
-        <EmptyState
-          title="Nothing on here."
-          detail="Try another cinema, or check back later."
-        >
+        <EmptyState title="Nothing on here." detail="Try another cinema, or check back later.">
           <Link href="/">All cinemas</Link>
         </EmptyState>
       )}
@@ -224,13 +208,7 @@ export function ShowtimesScreen() {
 }
 
 // Lives here because nothing else renders one. Move it if that changes.
-function ShowtimeCard({
-  showtime,
-  timeZone,
-}: {
-  showtime: Showtime;
-  timeZone: string;
-}) {
+function ShowtimeCard({ showtime, timeZone }: { showtime: Showtime; timeZone: string }) {
   const soldOut = showtime.seatsAvailable === 0;
   const nearlyFull = !soldOut && showtime.seatsAvailable <= 12;
 
@@ -240,9 +218,7 @@ function ShowtimeCard({
         <span className={soldOut ? styles.timeGone : styles.time}>
           {clockTimeAt(showtime.startsAt, timeZone)}
         </span>
-        <span className={styles.price}>
-          {money(showtime.priceMinor, showtime.currency)}
-        </span>
+        <span className={styles.price}>{money(showtime.priceMinor, showtime.currency)}</span>
       </span>
 
       <span className={styles.screenName}>{showtime.screenName}</span>
@@ -262,10 +238,7 @@ function ShowtimeCard({
   }
 
   return (
-    <Link
-      href={`/showtimes/${showtime.id}`}
-      className={nearlyFull ? styles.cardLow : styles.card}
-    >
+    <Link href={`/showtimes/${showtime.id}`} className={nearlyFull ? styles.cardLow : styles.card}>
       {body}
     </Link>
   );

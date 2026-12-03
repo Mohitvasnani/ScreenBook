@@ -26,9 +26,7 @@ export function StatusPill({
   glyph?: boolean;
 }) {
   return (
-    <span
-      className={`${styles.pill} ${styles[tone]} ${mono ? styles.mono : ""}`}
-    >
+    <span className={`${styles.pill} ${styles[tone]} ${mono ? styles.mono : ""}`}>
       {glyph && (
         <span aria-hidden className={styles.glyph}>
           {GLYPH[tone]}

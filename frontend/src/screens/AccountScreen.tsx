@@ -35,8 +35,8 @@ export function AccountScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>{user.displayName}</h1>
       <p className={styles.lede}>
-        Your account holds your bookings and raises the seat limit. Nothing else
-        about booking changes: guests get the same flow.
+        Your account holds your bookings and raises the seat limit. Nothing else about booking
+        changes: guests get the same flow.
       </p>
 
       <div className={styles.panel}>
@@ -64,21 +64,15 @@ export function AccountScreen() {
         <Link href="/account/bookings" className={styles.primary}>
           My bookings
         </Link>
-        <button
-          type="button"
-          className={styles.quiet}
-          onClick={signOut}
-          disabled={signingOut}
-        >
+        <button type="button" className={styles.quiet} onClick={signOut} disabled={signingOut}>
           {signingOut ? "Signing out..." : "Log out"}
         </button>
       </div>
 
       <p className={styles.footnote}>
-        Changing your name, email or password is not built yet, and neither is
-        deleting your account. Both are listed as out of scope rather than
-        hidden: an account page that offers a form which quietly does nothing is
-        worse than one that says what it does not do.
+        Changing your name, email or password is not built yet, and neither is deleting your
+        account. Both are listed as out of scope rather than hidden: an account page that offers a
+        form which quietly does nothing is worse than one that says what it does not do.
       </p>
 
       <Link href="/" className={styles.back}>

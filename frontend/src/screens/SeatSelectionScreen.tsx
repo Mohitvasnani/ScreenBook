@@ -35,10 +35,7 @@ export function SeatSelectionScreen() {
   const [note, setNote] = useState<string | null>(null);
 
   const seats = useApi(() => api.getSeatMap(showtimeId), `seats:${showtimeId}`);
-  const showtimeQuery = useApi(
-    () => api.getShowtime(showtimeId),
-    `showtime:${showtimeId}`,
-  );
+  const showtimeQuery = useApi(() => api.getShowtime(showtimeId), `showtime:${showtimeId}`);
   const showtime = showtimeQuery.data;
 
   // The map is the authority on what is free. On reload, drop any chosen seat that is no longer
@@ -48,9 +45,7 @@ export function SeatSelectionScreen() {
   useEffect(() => {
     if (!live) return;
     setSelected((current) => {
-      const stillFree = new Set(
-        live.filter((s) => s.status === "AVAILABLE").map((s) => s.id),
-      );
+      const stillFree = new Set(live.filter((s) => s.status === "AVAILABLE").map((s) => s.id));
       const kept = current.filter((s) => stillFree.has(s.id));
       // Same array back when nothing changed, or this re-renders forever.
       return kept.length === current.length ? current : kept;
@@ -60,9 +55,7 @@ export function SeatSelectionScreen() {
   // Signing out mid-selection lowers the cap from the member limit to the guest one, so trim from
   // the far end rather than keep a selection the API would refuse.
   useEffect(() => {
-    setSelected((current) =>
-      current.length <= maxSeats ? current : current.slice(0, maxSeats),
-    );
+    setSelected((current) => (current.length <= maxSeats ? current : current.slice(0, maxSeats)));
   }, [maxSeats]);
 
   const selectedIds = new Set(selected.map((s) => s.id));
@@ -111,8 +104,7 @@ export function SeatSelectionScreen() {
       // Losing a seat between rendering the map and tapping Hold is ordinary. The 409 names the
       // lost seats, so they are dropped and the rest kept.
       if (err instanceof ApiError && err.is("seats-unavailable")) {
-        const unavailable =
-          (err.problem.unavailableSeats as UnavailableSeat[] | undefined) ?? [];
+        const unavailable = (err.problem.unavailableSeats as UnavailableSeat[] | undefined) ?? [];
         const lostIds = new Set(unavailable.map((s) => s.seatId));
 
         // A 409 that names no seats should not happen against our API, but showing nothing is the
@@ -135,10 +127,7 @@ export function SeatSelectionScreen() {
     <div className={styles.page}>
       {/* Back to the cinema you came from. The showtime carries its cinemaId for this reason, since
          the page is reachable by URL with nothing else. */}
-      <Link
-        href={showtime ? `/cinemas/${showtime.cinemaId}` : "/"}
-        className={styles.back}
-      >
+      <Link href={showtime ? `/cinemas/${showtime.cinemaId}` : "/"} className={styles.back}>
         ← {showtime ? "Back to this cinema" : "All cinemas"}
       </Link>
 
@@ -200,9 +189,7 @@ export function SeatSelectionScreen() {
 
           <div className={styles.summary}>
             <p className={styles.kicker}>
-              {count === 0
-                ? "YOUR SEATS"
-                : `YOUR SEATS · ${count} of ${maxSeats}`}
+              {count === 0 ? "YOUR SEATS" : `YOUR SEATS · ${count} of ${maxSeats}`}
             </p>
 
             {count === 0 ? (
@@ -262,9 +249,9 @@ export function SeatSelectionScreen() {
             </button>
 
             <p className={styles.note}>
-              Holding keeps your seats for five minutes while you check out. All
-              of them or none: if one goes while you are choosing, nothing is
-              held. Nothing is charged until you confirm.
+              Holding keeps your seats for five minutes while you check out. All of them or none: if
+              one goes while you are choosing, nothing is held. Nothing is charged until you
+              confirm.
             </p>
           </div>
         </aside>

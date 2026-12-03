@@ -11,11 +11,7 @@ import {
 } from "react";
 
 import { api } from "@/services/apiClient";
-import {
-  AUTH_ENABLED,
-  MAX_SEATS_GUEST,
-  MAX_SEATS_MEMBER,
-} from "@/services/apiConfig";
+import { AUTH_ENABLED, MAX_SEATS_GUEST, MAX_SEATS_MEMBER } from "@/services/apiConfig";
 import type { LoginRequest, SignupRequest, User } from "@/types/api";
 
 interface AuthState {

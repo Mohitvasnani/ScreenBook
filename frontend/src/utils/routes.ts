@@ -70,9 +70,7 @@ export function pickCinemas(cinemas: NearestCinema[]): RoutePick[] {
     .filter(isPriced)
     .sort(
       (a, b) =>
-        a.fromPriceMinor - b.fromPriceMinor ||
-        a.distanceMetres - b.distanceMetres ||
-        a.id - b.id,
+        a.fromPriceMinor - b.fromPriceMinor || a.distanceMetres - b.distanceMetres || a.id - b.id,
     )[0];
 
   const picks: [RouteKind, NearestCinema | undefined][] = [
@@ -110,8 +108,7 @@ export function metresBetween(
   const dLat = rad(b.lat - a.lat);
   const dLon = rad(b.lon - a.lon);
   const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
 }
 

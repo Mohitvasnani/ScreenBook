@@ -81,12 +81,8 @@ export function CheckoutScreen() {
       // booking would go stale.
       const address = user ? "" : email.trim().toLowerCase();
 
-      const booking = await api.createBooking(
-        holdId,
-        keyFor(address),
-        address || undefined,
-      );
-            settledRef.current = true;
+      const booking = await api.createBooking(holdId, keyFor(address), address || undefined);
+      settledRef.current = true;
       router.push(`/bookings/${booking.bookingReference}`);
     } catch (err) {
       if (err instanceof ApiError && err.is("hold-expired")) {
@@ -98,7 +94,7 @@ export function CheckoutScreen() {
       } else if (err instanceof ApiError && err.is("idempotency-key-in-progress")) {
         // The previous press is still being processed. Not a failure, so it says so.
         setProblem("Still confirming. Give it a second and press Confirm again.");
-            } else if (err instanceof ApiError && err.is("validation-failed")) {
+      } else if (err instanceof ApiError && err.is("validation-failed")) {
         // The server's own sentence, for example a malformed address.
         setProblem(err.message);
       }
@@ -155,9 +151,9 @@ export function CheckoutScreen() {
       {isOver ? (
         <div className={styles.panel}>
           <p className={styles.explain}>
-            Holds last five minutes so nobody is kept waiting on a seat that never
-            gets booked. {seatList} {verb} back on sale and {verb} still free a
-            moment ago, so it is worth another try.
+            Holds last five minutes so nobody is kept waiting on a seat that never gets booked.{" "}
+            {seatList} {verb} back on sale and {verb} still free a moment ago, so it is worth
+            another try.
           </p>
           <Link href={`/showtimes/${hold.showtimeId}`} className={styles.primary}>
             Back to seats
@@ -180,17 +176,11 @@ export function CheckoutScreen() {
                 </>
               )}
 
-                            {/* One line naming the seats. Tiers and costs are in the breakdown,
+              {/* One line naming the seats. Tiers and costs are in the breakdown,
                                since a hold can span tiers. */}
-              <Row
-                label={count === 1 ? "Seat" : "Seats"}
-                value={seatList}
-              />
+              <Row label={count === 1 ? "Seat" : "Seats"} value={seatList} />
 
-                            <PriceBreakdown
-                groups={hold.pricingGroups}
-                currency={hold.currency}
-              />
+              <PriceBreakdown groups={hold.pricingGroups} currency={hold.currency} />
 
               {/* The hold's own total, not the showtime's price. The showtime carries the
                  cheapest tier's price, which undercharged Premium and Executive seats. */}
@@ -206,7 +196,7 @@ export function CheckoutScreen() {
                countdown, which already says how long you have. */}
             <p className={styles.heldPrice}>
               This price is held for you until {clockTime(hold.expiresAt)}.
-                            {hold.pricingGroups.some((group) => group.rules.length > 0) &&
+              {hold.pricingGroups.some((group) => group.rules.length > 0) &&
                 " Prices move as the house fills; yours will not."}
             </p>
           </div>
@@ -214,14 +204,13 @@ export function CheckoutScreen() {
           <aside className={styles.action}>
             {user ? (
               <p className={styles.account}>
-                Booking as {user.displayName}. This will appear in your bookings
-                and the confirmation goes to {user.email}.
+                Booking as {user.displayName}. This will appear in your bookings and the
+                confirmation goes to {user.email}.
               </p>
             ) : (
               <div className={styles.field}>
                 <label className={styles.fieldLabel} htmlFor="email">
                   Email for your confirmation
-                 
                 </label>
                 <input
                   id="email"
@@ -234,11 +223,10 @@ export function CheckoutScreen() {
                   placeholder="you@example.com"
                   disabled={busy}
                 />
-                                <p className={styles.fieldHint}>
-                                  Required for a booking without an account. Your confirmation
-                  is sent here. An address here is not an account: nobody has
-                  verified it, so it is never used to decide who a booking
-                  belongs to.
+                <p className={styles.fieldHint}>
+                  Required for a booking without an account. Your confirmation is sent here. An
+                  address here is not an account: nobody has verified it, so it is never used to
+                  decide who a booking belongs to.
                 </p>
               </div>
             )}
@@ -249,19 +237,14 @@ export function CheckoutScreen() {
               type="button"
               className={styles.confirm}
               onClick={confirm}
-                            disabled={busy || (!user && !email.trim())}
+              disabled={busy || (!user && !email.trim())}
             >
               {busy
                 ? "Confirming..."
                 : `Confirm booking · ${money(hold.totalMinor, hold.currency)}`}
             </button>
 
-            <button
-              type="button"
-              className={styles.release}
-              onClick={release}
-              disabled={busy}
-            >
+            <button type="button" className={styles.release} onClick={release} disabled={busy}>
               Release {seatList} and go back
             </button>
           </aside>

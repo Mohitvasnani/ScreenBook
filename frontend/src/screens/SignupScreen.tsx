@@ -59,9 +59,9 @@ export function SignupScreen() {
       <div className={styles.page}>
         <h1 className={styles.title}>Accounts are off in demo mode</h1>
         <p className={styles.lede}>
-          A session here is an httpOnly cookie with CSRF protection and refresh
-          rotation, and a service worker cannot reproduce any of the three.
-          Point the app at the live API to create an account.
+          A session here is an httpOnly cookie with CSRF protection and refresh rotation, and a
+          service worker cannot reproduce any of the three. Point the app at the live API to create
+          an account.
         </p>
         <Link href="/" className={styles.secondary}>
           ← All showtimes
@@ -74,9 +74,8 @@ export function SignupScreen() {
     <div className={styles.page}>
       <h1 className={styles.title}>Create an account</h1>
       <p className={styles.lede}>
-                Keeps your bookings in one place and raises the limit from{" "}
-        {MAX_SEATS_GUEST} seats to {MAX_SEATS_MEMBER}. Booking as a guest stays
-        available either way.
+        Keeps your bookings in one place and raises the limit from {MAX_SEATS_GUEST} seats to{" "}
+        {MAX_SEATS_MEMBER}. Booking as a guest stays available either way.
       </p>
 
       <form className={styles.form} onSubmit={submit}>
@@ -123,9 +122,7 @@ export function SignupScreen() {
           {emailProblem && (
             <p id="email-error" className={styles.fieldError}>
               {emailProblem}{" "}
-              <Link href={`/login?next=${encodeURIComponent(next)}`}>
-                Sign in instead
-              </Link>
+              <Link href={`/login?next=${encodeURIComponent(next)}`}>Sign in instead</Link>
             </p>
           )}
         </div>
@@ -134,7 +131,7 @@ export function SignupScreen() {
           <label className={styles.label} htmlFor="password">
             Password
           </label>
-                    <PasswordInput
+          <PasswordInput
             id="password"
             className={styles.input}
             value={password}
@@ -149,8 +146,8 @@ export function SignupScreen() {
             aria-describedby="password-hint"
           />
           <p id="password-hint" className={styles.hint}>
-            8 to 72 characters. Length is what matters, so there are no rules
-            about symbols or digits.
+            8 to 72 characters. Length is what matters, so there are no rules about symbols or
+            digits.
           </p>
         </div>
 

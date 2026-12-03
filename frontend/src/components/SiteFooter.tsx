@@ -33,8 +33,8 @@ export function SiteFooter() {
           </Link>
 
           <p className={styles.strapline}>
-            A seat booking system in Java 21 and Spring Boot 4. Two people, one
-            seat, exactly one winner.
+            A seat booking system in Java 21 and Spring Boot 4. Two people, one seat, exactly one
+            winner.
           </p>
         </div>
 
@@ -70,18 +70,17 @@ export function SiteFooter() {
              beside the map, so it lives here. Basemap tiles carry their own credit inside the
 map. */}
           <p className={styles.fine}>
-            Cinema locations from{" "}
-            <a href={OSM_COPYRIGHT_URL}>OpenStreetMap contributors</a>, licensed
-            ODbL. Screenings, seats and prices are generated.
+            Cinema locations from <a href={OSM_COPYRIGHT_URL}>OpenStreetMap contributors</a>,
+            licensed ODbL. Screenings, seats and prices are generated.
           </p>
 
           {/* TMDB asks for this wording, with the disclaimer, wherever their data shows. Posters
              are hotlinked from their CDN and never re-hosted. */}
           <p className={styles.fine}>
-            Film data from <a href={TMDB_URL}>TMDB</a>. This product uses the
-            TMDB API but is not endorsed or certified by TMDB.
+            Film data from <a href={TMDB_URL}>TMDB</a>. This product uses the TMDB API but is not
+            endorsed or certified by TMDB.
           </p>
-          
+
           <p className={styles.fine}>
             Road routes by <a href={ORS_URL}>openrouteservice</a>.
           </p>

@@ -33,9 +33,7 @@ function csrfToken(): string | null {
   // No document during server render.
   if (typeof document === "undefined") return null;
 
-  const entry = document.cookie
-  .split("; ")
-  .find((pair) => pair.startsWith(`${CSRF_COOKIE}=`));
+  const entry = document.cookie.split("; ").find((pair) => pair.startsWith(`${CSRF_COOKIE}=`));
 
   return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE.length + 1)) : null;
 }
@@ -66,11 +64,11 @@ function refreshSession(): Promise<boolean> {
 
   inFlightRefresh = withCrossTabLock(() =>
     send<User>("/auth/refresh", { method: "POST" })
-    .then(() => true)
-    .catch(() => false),
+      .then(() => true)
+      .catch(() => false),
   ).finally(() => {
-      // Cleared either way, so the next 401 starts a fresh attempt.
-      inFlightRefresh = null;
+    // Cleared either way, so the next 401 starts a fresh attempt.
+    inFlightRefresh = null;
   });
 
   return inFlightRefresh;
@@ -82,16 +80,16 @@ async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
   const csrf = needsCsrf(method) ? csrfToken() : null;
 
   const response = await fetch(`${API_BASE_URL}/api${path}`, {
-      ...init,
-      // Already the default for same-origin, stated because the session design depends on it:
-      // the Next.js rewrite is what makes the cookie first-party.
-      credentials: "same-origin",
-      headers: {
-        Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
-        ...(csrf ? { [CSRF_HEADER]: csrf } : {}),
-        ...init.headers,
-      },
+    ...init,
+    // Already the default for same-origin, stated because the session design depends on it:
+    // the Next.js rewrite is what makes the cookie first-party.
+    credentials: "same-origin",
+    headers: {
+      Accept: "application/json",
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(csrf ? { [CSRF_HEADER]: csrf } : {}),
+      ...init.headers,
+    },
   });
 
   if (!response.ok) {
@@ -149,8 +147,7 @@ export const api = {
   // Cheapest public GET: under two characters the server returns an empty list without touching
   // the database. Used only by WakeNotice to tell a sleeping free-tier API from a live one. The
   // timeout is per attempt, so a request the proxy leaves hanging does not hang the notice too.
-  wake: () =>
-  send<unknown>("/films/suggest?q=", { signal: AbortSignal.timeout(20_000) }),
+  wake: () => send<unknown>("/films/suggest?q=", { signal: AbortSignal.timeout(20_000) }),
 
   // country is optional and the server filters on it, so a client can load one country's
   // cinemas instead of all of them.
@@ -165,45 +162,44 @@ export const api = {
   // Films whose title contains the text. country narrows to films released there. The server
   // returns an empty list for text under two characters.
   suggestFilms: (text: string, country?: string) =>
-  request<FilmSuggestion[]>(
-    `/films/suggest?${new URLSearchParams({
-          q: text,
-          ...(country === undefined ? {} : { country }),
-    })}`,
-  ),
+    request<FilmSuggestion[]>(
+      `/films/suggest?${new URLSearchParams({
+        q: text,
+        ...(country === undefined ? {} : { country }),
+      })}`,
+    ),
 
   // URLSearchParams, so coordinates need no hand escaping. limit is omitted when absent, since
   // the server reads an absent parameter as the default and an unparseable one as a 400.
   nearestCinemas: (lat: number, lon: number, limit?: number) =>
-  request<NearestCinema[]>(
-    `/cinemas/nearest?${new URLSearchParams({
-          lat: String(lat),
-          lon: String(lon),
-          ...(limit === undefined ? {} : { limit: String(limit) }),
-    })}`,
-  ),
+    request<NearestCinema[]>(
+      `/cinemas/nearest?${new URLSearchParams({
+        lat: String(lat),
+        lon: String(lon),
+        ...(limit === undefined ? {} : { limit: String(limit) }),
+      })}`,
+    ),
   // The radius search. metres is omitted when absent for the same reason. Returns an
   // object because an empty radius still has something to say: the nearest cinema outside
   // it.
   cinemasWithin: (lat: number, lon: number, metres?: number) =>
-  request<CinemasWithin>(
-    `/cinemas/within?${new URLSearchParams({
-          lat: String(lat),
-          lon: String(lon),
-          ...(metres === undefined ? {} : { metres: String(metres) }),
-    })}`,
-  ),
-
+    request<CinemasWithin>(
+      `/cinemas/within?${new URLSearchParams({
+        lat: String(lat),
+        lon: String(lon),
+        ...(metres === undefined ? {} : { metres: String(metres) }),
+      })}`,
+    ),
 
   // Road geometry for one cinema. Called on a click only, since the provider's free tier is
   // small.
   cinemaRoute: (cinemaId: number, lat: number, lon: number) =>
-  request<CinemaRoute>(
-    `/cinemas/${cinemaId}/route?${new URLSearchParams({
-          lat: String(lat),
-          lon: String(lon),
-    })}`,
-  ),
+    request<CinemaRoute>(
+      `/cinemas/${cinemaId}/route?${new URLSearchParams({
+        lat: String(lat),
+        lon: String(lon),
+      })}`,
+    ),
 
   // One row per city: 40 rows against 976, so this is the cheap call.
   cinemaCities: () => request<CinemaCity[]>("/cinemas/cities"),
@@ -215,59 +211,56 @@ export const api = {
   // date is optional. Without it: the soonest few. With YYYY-MM-DD: that calendar day by the
   // cinema's own clock.
   listShowtimes: (cinemaId: number, date?: string) =>
-  request<Showtime[]>(
-    date === undefined
-    ? `/showtimes?cinemaId=${cinemaId}`
-    : `/showtimes?${new URLSearchParams({ cinemaId: String(cinemaId), date })}`,
-  ),
+    request<Showtime[]>(
+      date === undefined
+        ? `/showtimes?cinemaId=${cinemaId}`
+        : `/showtimes?${new URLSearchParams({ cinemaId: String(cinemaId), date })}`,
+    ),
 
   // Which days at this cinema have anything on, for the date strip.
   showtimeDays: (cinemaId: number) =>
-  request<ShowtimeDay[]>(`/showtimes/days?cinemaId=${cinemaId}`),
+    request<ShowtimeDay[]>(`/showtimes/days?cinemaId=${cinemaId}`),
 
   // One screening. A page reached by showtime id alone has no cinema to scope a list with, so
   // it fetches the screening directly.
-  getShowtime: (showtimeId: number) =>
-  request<Showtime>(`/showtimes/${showtimeId}`),
+  getShowtime: (showtimeId: number) => request<Showtime>(`/showtimes/${showtimeId}`),
 
-  getSeatMap: (showtimeId: number) =>
-  request<SeatMap>(`/showtimes/${showtimeId}/seats`),
+  getSeatMap: (showtimeId: number) => request<SeatMap>(`/showtimes/${showtimeId}/seats`),
 
   createHold: (showtimeId: number, seatIds: number[]) =>
-  request<Hold>("/holds", {
+    request<Hold>("/holds", {
       method: "POST",
       body: JSON.stringify({ showtimeId, seatIds }),
-  }),
+    }),
 
   getHold: (holdId: string) => request<HoldDetail>(`/holds/${holdId}`),
 
   // Hand a seat back before the hold lapses, instead of leaving it locked.
-  releaseHold: (holdId: string) =>
-  request<void>(`/holds/${holdId}`, { method: "DELETE" }),
+  releaseHold: (holdId: string) => request<void>(`/holds/${holdId}`, { method: "DELETE" }),
 
   // The key makes this safe to retry: the same key returns the original booking, not a 409.
   // email is for guests; undefined drops out of JSON.stringify, so no field is sent.
   createBooking: (holdId: string, idempotencyKey?: string, email?: string) =>
-  request<Booking>("/bookings", {
+    request<Booking>("/bookings", {
       method: "POST",
       body: JSON.stringify({ holdId, email }),
       headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {},
-  }),
+    }),
 
   getBooking: (reference: string) => request<Booking>(`/bookings/${reference}`),
 
   // Signing up signs you in. The session arrives as cookies the page cannot read.
   signUp: (body: SignupRequest) =>
-  request<User>("/auth/signup", {
+    request<User>("/auth/signup", {
       method: "POST",
       body: JSON.stringify(body),
-  }),
+    }),
 
   logIn: (body: LoginRequest) =>
-  request<User>("/auth/login", {
+    request<User>("/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
-  }),
+    }),
 
   // 204. Calling it without a session is not an error.
   logOut: () => request<void>("/auth/logout", { method: "POST" }),
@@ -275,17 +268,17 @@ export const api = {
   // 202 whatever happened, on purpose: an unknown, rate-limited or real address look the same.
   // Nothing in the UI may imply otherwise.
   forgotPassword: (body: ForgotPasswordRequest) =>
-  request<void>("/auth/forgot-password", {
+    request<void>("/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify(body),
-  }),
+    }),
 
   // 204, and it clears the session cookies too, since the reset revoked every session.
   resetPassword: (body: ResetPasswordRequest) =>
-  request<void>("/auth/reset-password", {
+    request<void>("/auth/reset-password", {
       method: "POST",
       body: JSON.stringify(body),
-  }),
+    }),
 
   // Who the cookie says you are. For a guest this 401s, tries one refresh that also 401s, then
   // throws: two requests to learn there is no session. That is the cost of an httpOnly refresh

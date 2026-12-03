@@ -40,10 +40,7 @@ export function SiteHeader() {
     const element = header.current;
     if (!element) return;
     const observer = new ResizeObserver(() => {
-      document.documentElement.style.setProperty(
-        "--header-height",
-        `${element.offsetHeight}px`,
-      );
+      document.documentElement.style.setProperty("--header-height", `${element.offsetHeight}px`);
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -115,10 +112,7 @@ export function SiteHeader() {
                 </button>
               </>
             ) : onAuthPage ? null : (
-              <Link
-                href={`/login?next=${encodeURIComponent(pathname)}`}
-                className={styles.signIn}
-              >
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className={styles.signIn}>
                 Sign in
               </Link>
             )}

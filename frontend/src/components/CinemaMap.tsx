@@ -16,11 +16,10 @@ import {
   COUNTRY_PITCH,
   CITY_PITCH,
   PLANET,
-  
   type Market,
 } from "@/utils/markets";
 
-import {ROUTE_COLOURS, routeFigure, type Route, type RoutePick} from "@/utils/routes";
+import { ROUTE_COLOURS, routeFigure, type Route, type RoutePick } from "@/utils/routes";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
@@ -132,8 +131,7 @@ function ringOf(
     const bearing = (i / steps) * 2 * Math.PI;
 
     const pointLat = Math.asin(
-      Math.sin(lat) * Math.cos(angular) +
-        Math.cos(lat) * Math.sin(angular) * Math.cos(bearing),
+      Math.sin(lat) * Math.cos(angular) + Math.cos(lat) * Math.sin(angular) * Math.cos(bearing),
     );
     const pointLon =
       lon +
@@ -171,9 +169,7 @@ function circleFor(
   };
 }
 
-function originFor(
-  origin: { lat: number; lon: number } | null,
-): FeatureCollection<Point> {
+function originFor(origin: { lat: number; lon: number } | null): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
     features:
@@ -232,25 +228,20 @@ function routesFor(
 }
 
 // One point per picked cinema, coloured by its first kind, which is how the legend keys it.
-function picksFor(
-  picks: RoutePick[],
-  notes: Record<number, string>,
-): FeatureCollection<Point> {
+function picksFor(picks: RoutePick[], notes: Record<number, string>): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
-    features: picks.map(
-      (pick): Feature<Point> => ({
-        type: "Feature",
-        properties: {
-          kind: pick.kinds[0],
-          label: [pick.cinema.name, notes[pick.cinema.id]].filter(Boolean).join("\n"),
-        },
-        geometry: {
-          type: "Point",
-          coordinates: [pick.cinema.longitude, pick.cinema.latitude],
-        },
-      }),
-    ),
+    features: picks.map((pick): Feature<Point> => ({
+      type: "Feature",
+      properties: {
+        kind: pick.kinds[0],
+        label: [pick.cinema.name, notes[pick.cinema.id]].filter(Boolean).join("\n"),
+      },
+      geometry: {
+        type: "Point",
+        coordinates: [pick.cinema.longitude, pick.cinema.latitude],
+      },
+    })),
   };
 }
 
@@ -448,10 +439,7 @@ export function CinemaMap({
 
     const css = getComputedStyle(document.documentElement);
     const accent = colour(css.getPropertyValue("--color-accent"), "#d64545");
-    const glow = colour(
-      css.getPropertyValue("--color-accent-tint"),
-      "rgba(255,122,89,0.14)",
-    );
+    const glow = colour(css.getPropertyValue("--color-accent-tint"), "rgba(255,122,89,0.14)");
     const surface = colour(css.getPropertyValue("--color-surface"), "#ffffff");
     const ink = colour(css.getPropertyValue("--color-ink"), "#f2eee6");
     // The space around the globe is the page background, so the canvas does not read as a box.
@@ -557,7 +545,7 @@ export function CinemaMap({
     let pulseFrame = 0;
 
     map.on("load", () => {
-           map.addSource("cities", {
+      map.addSource("cities", {
         type: "geojson",
         data: citiesFor(cityRowsRef.current, viewRef.current.market),
       });
@@ -582,16 +570,16 @@ export function CinemaMap({
         type: "geojson",
         data: originFor(viewRef.current.origin),
       });
-      
-    map.addSource("routes", {
-      type: "geojson",
-      data: routesFor(viewRef.current.origin, routesRef.current),
-    });
 
-    map.addSource("picks", {
-      type: "geojson",
-      data: picksFor(picksRef.current, notesRef.current),
-    });
+      map.addSource("routes", {
+        type: "geojson",
+        data: routesFor(viewRef.current.origin, routesRef.current),
+      });
+
+      map.addSource("picks", {
+        type: "geojson",
+        data: picksFor(picksRef.current, notesRef.current),
+      });
 
       const chip = chipImage("rgba(13, 14, 18, 0.88)", horizon);
       if (chip && !map.hasImage("label-chip")) {
@@ -605,7 +593,7 @@ export function CinemaMap({
         });
       }
 
-            // Under the pins: the circle is the question, the cinemas are the answer.
+      // Under the pins: the circle is the question, the cinemas are the answer.
       map.addLayer({
         id: "radius-fill",
         type: "fill",
@@ -626,48 +614,48 @@ export function CinemaMap({
           "line-opacity": 0.55,
         },
       });
-      
-        // Above the ring, below the pins. One source holds lines and label points, so each layer
-        // filters for its own kind.
-    map.addLayer({
-      id: "routes-line",
-      type: "line",
-      source: "routes",
-      filter: ["==", ["geometry-type"], "LineString"],
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": [
-          "match",
-          ["get", "kind"],
-          "nearest",
-          ROUTE_COLOURS.nearest,
-          "cheapest",
-          ROUTE_COLOURS.cheapest,
-          "furthest",
-          ROUTE_COLOURS.furthest,
-          ink,
-        ],
-        "line-width": 3,
-        "line-opacity": 0.9,
-      },
-    });
 
-    map.addLayer({
-      id: "routes-label",
-      type: "symbol",
-      source: "routes",
-      filter: ["==", ["geometry-type"], "Point"],
-      layout: {
-        "text-field": ["get", "label"],
-        "text-font": ["Noto Sans Bold", "Open Sans Bold", "Arial Unicode MS Bold"],
-        "text-size": 12,
-      },
-      paint: {
-        "text-color": ink,
-        "text-halo-color": space,
-        "text-halo-width": 1.5,
-      },
-    });
+      // Above the ring, below the pins. One source holds lines and label points, so each layer
+      // filters for its own kind.
+      map.addLayer({
+        id: "routes-line",
+        type: "line",
+        source: "routes",
+        filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": [
+            "match",
+            ["get", "kind"],
+            "nearest",
+            ROUTE_COLOURS.nearest,
+            "cheapest",
+            ROUTE_COLOURS.cheapest,
+            "furthest",
+            ROUTE_COLOURS.furthest,
+            ink,
+          ],
+          "line-width": 3,
+          "line-opacity": 0.9,
+        },
+      });
+
+      map.addLayer({
+        id: "routes-label",
+        type: "symbol",
+        source: "routes",
+        filter: ["==", ["geometry-type"], "Point"],
+        layout: {
+          "text-field": ["get", "label"],
+          "text-font": ["Noto Sans Bold", "Open Sans Bold", "Arial Unicode MS Bold"],
+          "text-size": 12,
+        },
+        paint: {
+          "text-color": ink,
+          "text-halo-color": space,
+          "text-halo-width": 1.5,
+        },
+      });
 
       // The breathing ring under each city pin, driven from the animation loop because styles
       // have no notion of time.
@@ -801,8 +789,8 @@ export function CinemaMap({
           "text-halo-width": 1.5,
         },
       });
-            // Ink, not accent, since accent means a cinema everywhere else. No pulse because it
-            // is not clickable.
+      // Ink, not accent, since accent means a cinema everywhere else. No pulse because it
+      // is not clickable.
       map.addLayer({
         id: "origin-ring",
         type: "circle",
@@ -910,8 +898,8 @@ export function CinemaMap({
     };
   }, [router]);
 
-    // Props changed: update the live map in place with new data and one camera move. No
-    // essential: true, so reduced-motion users get a jump.
+  // Props changed: update the live map in place with new data and one camera move. No
+  // essential: true, so reduced-motion users get a jump.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
@@ -920,34 +908,36 @@ export function CinemaMap({
     // all.
     const inRadius = origin === null ? null : new Set(inRadiusIds);
 
-    (map.getSource("cities") as GeoJSONSource | undefined)?.setData(
-      citiesFor(cityRows, market),
-    );
+    (map.getSource("cities") as GeoJSONSource | undefined)?.setData(citiesFor(cityRows, market));
     (map.getSource("cinemas") as GeoJSONSource | undefined)?.setData(
       featuresFor(cinemas, market, inRadius, pinNotes, priceBands),
     );
     (map.getSource("radius") as GeoJSONSource | undefined)?.setData(
       circleFor(origin, radiusMetres),
     );
-    (map.getSource("origin") as GeoJSONSource | undefined)?.setData(
-      originFor(origin),
-    );
-      
+    (map.getSource("origin") as GeoJSONSource | undefined)?.setData(originFor(origin));
 
     frameCamera(map, cinemas, cityRows, { market, city, origin, radiusMetres, focus }, true);
-  }, [cinemas, cityRows, market, city, origin, radiusMetres, inRadiusIds, pinNotes, priceBands, focus]);
+  }, [
+    cinemas,
+    cityRows,
+    market,
+    city,
+    origin,
+    radiusMetres,
+    inRadiusIds,
+    pinNotes,
+    priceBands,
+    focus,
+  ]);
 
-    // Routes have their own effect so loading one does not re-run the camera move.
+  // Routes have their own effect so loading one does not re-run the camera move.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
 
-    (map.getSource("routes") as GeoJSONSource | undefined)?.setData(
-      routesFor(origin, routes),
-    );
-    (map.getSource("picks") as GeoJSONSource | undefined)?.setData(
-      picksFor(picks, pinNotes),
-    );
+    (map.getSource("routes") as GeoJSONSource | undefined)?.setData(routesFor(origin, routes));
+    (map.getSource("picks") as GeoJSONSource | undefined)?.setData(picksFor(picks, pinNotes));
   }, [origin, routes, picks, pinNotes]);
 
   // No key, no map: a clone without a MapTiler account still gets a working page.
