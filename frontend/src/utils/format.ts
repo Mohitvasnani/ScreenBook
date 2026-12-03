@@ -57,15 +57,6 @@
       });
     }
   
-    export function dayAt(iso: string, timeZone: string): string {
-      return new Date(iso).toLocaleDateString("en-GB", {
-        timeZone,
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-      });
-    }
-  
     // Metres in the units of the cinema's country: miles in the UK, kilometres in India. Short
     // distances are rounded to 50 m, because a cinema is not located to the metre.
 export function distance(metres: number, country: "GB" | "IN"): string {

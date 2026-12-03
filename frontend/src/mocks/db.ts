@@ -16,8 +16,6 @@
      Tier,
      UnavailableSeat,
      NearestCinema,
-     CinemasWithin,
-     PriceLine,
    } from "@/types/api";
    
    import { CINEMAS, cinemaById, type MockCinema } from "./cinemas";

@@ -229,22 +229,6 @@ export interface PricingGroup extends Pricing {
      bookedAt: string;
    }
    
-   export interface CreateHoldRequest {
-     showtimeId: number;
-     // Capped per guest or member (see the contract), with no repeats. A repeated seat is
-     // rejected, not deduped.
-     seatIds: number[];
-   }
-   
-   export interface CreateBookingRequest {
-     // The hold already knows its seats and showtime, so sending them again could disagree with
-     // the server.
-     holdId: string;
-     // For guests, who have no account: how a confirmation reaches them. Never used to decide who
-     // owns a booking, which comes from the session cookie.
-     email?: string;
-   }
-   
    // One seat that could not be claimed, from the seats-unavailable 409's unavailableSeats. Only
    // the lost seats are listed, so requested minus these is the retry payload.
    export interface UnavailableSeat {

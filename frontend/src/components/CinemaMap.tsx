@@ -56,10 +56,6 @@ const PULSE_MS = 2600;
 const colour = (value: string, fallback: string) =>
   /^(#|rgb|hsl)/.test(value.trim()) ? value.trim() : fallback;
 
-// No country chosen means show everything.
-const inMarket = (cinema: Cinema, market: Market | null) =>
-  market === null || cinema.country === market;
-
 // City labels are a dark chip with a border: a nine-patch icon fitted to the text, so corners
 // keep their radius at any width. Returns null with no canvas, and MapLibre then draws plain
 // text.
@@ -87,7 +83,7 @@ function chipImage(fill: string, stroke: string): ImageData | null {
 // outside cinemas are dimmed rather than removed. No radius means every cinema counts as inside.
 function featuresFor(
   cinemas: Cinema[],
-  market: Market | null,
+  market: Market,
   inRadius: Set<number> | null,
   notes: Record<number, string>,
   bands: Record<number, number>,
@@ -95,7 +91,7 @@ function featuresFor(
   return {
     type: "FeatureCollection",
     features: cinemas
-      .filter((cinema) => inMarket(cinema, market))
+      .filter((cinema) => cinema.country === market)
       .map((cinema) => ({
         type: "Feature",
         geometry: {
@@ -260,11 +256,11 @@ function picksFor(
 
 // One point per city, from the server's 40-row rollup. Replaces clustering, which depends on
 // camera position. The position is the server's mean of that city's cinemas.
-function citiesFor(rows: CinemaCity[], market: Market | null): FeatureCollection<Point> {
+function citiesFor(rows: CinemaCity[], market: Market): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
     features: rows
-      .filter((row) => market === null || row.country === market)
+      .filter((row) => row.country === market)
       .map((row) => ({
         type: "Feature",
         geometry: {
@@ -280,12 +276,12 @@ function citiesFor(rows: CinemaCity[], market: Market | null): FeatureCollection
 function boundsOf(
   cinemas: Cinema[],
   cityRows: CinemaCity[],
-  market: Market | null,
+  market: Market,
   city: string | null,
 ): LngLatBounds {
   const bounds = new LngLatBounds();
   for (const cinema of cinemas) {
-    if (!inMarket(cinema, market)) continue;
+    if (cinema.country !== market) continue;
     if (city !== null && cinema.city !== city) continue;
     bounds.extend([cinema.longitude, cinema.latitude]);
   }
@@ -293,7 +289,7 @@ function boundsOf(
   // While a country's cinemas load, frame the city rollup instead of flying out and back in.
   if (bounds.isEmpty()) {
     for (const row of cityRows) {
-      if (market !== null && row.country !== market) continue;
+      if (row.country !== market) continue;
       if (city !== null && row.city !== city) continue;
       bounds.extend([row.longitude, row.latitude]);
     }
@@ -304,7 +300,7 @@ function boundsOf(
 // What the camera should look at. A record, not positional parameters, so market and city cannot
 // be swapped silently. focus says which one the viewer touched last.
 type View = {
-  market: Market | null;
+  market: Market;
   city: string | null;
   origin: { lat: number; lon: number } | null;
   radiusMetres: number;
@@ -313,7 +309,7 @@ type View = {
 
 // The whole camera model. A country frames its cinemas, a city its cinemas, a radius its ring,
 // all from the same rows as the list. No maxZoom for a radius, since a ring always has extent.
-// With nothing selected the camera shows the planet.
+// Until there is something to frame, the camera shows the planet.
 function frameCamera(
   map: MapLibreMap,
   cinemas: Cinema[],
@@ -337,12 +333,9 @@ function frameCamera(
     return;
   }
 
-  const bounds =
-    view.market !== null || view.city !== null
-      ? boundsOf(cinemas, cityRows, view.market, view.city)
-      : null;
+  const bounds = boundsOf(cinemas, cityRows, view.market, view.city);
 
-  if (bounds && !bounds.isEmpty()) {
+  if (!bounds.isEmpty()) {
     map.fitBounds(bounds, {
       padding: framePadding(map.getContainer().clientWidth),
       // A one-cinema city has zero-size bounds and would zoom in forever, so cap the zoom.
@@ -401,7 +394,7 @@ export function CinemaMap({
   cinemas: Cinema[];
   // The 40-row city rollup that draws the planet.
   cityRows: CinemaCity[];
-  market: Market | null;
+  market: Market;
   city: string | null;
   origin: { lat: number; lon: number } | null;
   radiusMetres: number;

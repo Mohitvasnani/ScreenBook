@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CinemaSearch } from "@/components/CinemaSearch";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
@@ -14,7 +14,7 @@ import { useRoadRoute } from "@/hooks/useRoadRoute";
 import { api } from "@/services/apiClient";
 import type { Cinema, CinemaCity, CinemasWithin, FilmSuggestion } from "@/types/api";
 import { distance, money } from "@/utils/format";
-import { MARKETS,  type Market } from "@/utils/markets";
+import { MARKETS, type Market } from "@/utils/markets";
 import {
   metresBetween,
   pickCinemas,
@@ -31,6 +31,7 @@ const CinemaMap = dynamic(
 );
 // 10 km is the middle option because it matches the server's default radius.
 const RADII = [5_000, 10_000, 15_000] as const;
+const DEFAULT_MARKET: Market = "GB";
 
 // Geolocation as a promise. Low accuracy and a short timeout, since a rough position is enough to
 // pick a cinema.
@@ -76,36 +77,26 @@ export function CinemasScreen() {
   // City rows carry each city's centroid, which search and the radius origin both use.
   const { data: cityRows } = useApi(() => api.cinemaCities(), "cities");
 
-  // The chosen country, or null for none.
-  const [market, setMarket] = useState<Market | null>("GB");
+  // The chosen country. The page opens on the UK and there is no way back to none.
+  const [market, setMarket] = useState<Market>(DEFAULT_MARKET);
 
   // A film picked in search. Narrows cinemas to those with a screening still to come.
   const [film, setFilm] = useState<FilmSuggestion | null>(null);
 
-  // Cinemas for the chosen country or film. Nothing is fetched while neither is set. The key
-  // changes with them, so a new choice never shows the old list.
+  // Cinemas for the chosen country, narrowed by the film if one is picked. The key changes with
+  // them, so a new choice never shows the old list.
   const {
     data: loadedCinemas,
-    error: cinemasError,
-    loading: cinemasLoading,
+    error,
+    loading,
     reload,
   } = useApi<Cinema[]>(
-    () =>
-      market === null && film === null
-        ? Promise.resolve([])
-        : api.listCinemas(market ?? undefined, film?.id),
-    market === null && film === null
-      ? "cinemas:none"
-      : `cinemas:${market ?? "all"}:${film?.id ?? "any"}`,
+    () => api.listCinemas(market, film?.id),
+    `cinemas:${market}:${film?.id ?? "any"}`,
   );
 
   // Memoised because the map's camera effect depends on this array.
   const data = useMemo(() => loadedCinemas ?? [], [loadedCinemas]);
-
-  // Loading and error only matter once something is being fetched.
-  const fetching = market !== null || film !== null;
-  const loading = fetching && cinemasLoading;
-  const error = fetching ? cinemasError : null;
 
   // The clicked cinema. attempt counts clicks so clicking again retries a failed route.
   const [selected, setSelected] = useState<{ id: number; attempt: number } | null>(null);
@@ -141,7 +132,7 @@ export function CinemasScreen() {
   // With a film chosen, radius results show only cinemas playing it. Until those load, show them
   // unfiltered to avoid a false empty result.
   const within = useMemo<CinemasWithin | null>(() => {
-    if (withinRaw === null || film === null || cinemasLoading) return withinRaw;
+    if (withinRaw === null || film === null || loading) return withinRaw;
     const showing = new Set(data.map((cinema) => cinema.id));
     return {
       ...withinRaw,
@@ -151,7 +142,7 @@ export function CinemasScreen() {
           ? withinRaw.nearestOutside
           : null,
     };
-  }, [withinRaw, film, cinemasLoading, data]);
+  }, [withinRaw, film, loading, data]);
 
   // Geolocation only. Locating and querying fail separately, with separate messages.
   async function locate() {
@@ -185,18 +176,11 @@ export function CinemasScreen() {
     setFocus("selection");
   }
 
-  // Picking a city also sets its country, so the heading and list match the camera.
   function chooseCity(name: string) {
     setSelected(null);
     setCity(name);
     setOrigin(null);
     setFocus("selection");
-    if (market === null) {
-      // Looked up in the city rows because no cinemas are loaded yet. A name shared by both
-      // countries takes the first row.
-      const found = (cityRows ?? []).find((row) => row.city === name);
-      if (found) setMarket(found.country);
-    }
   }
 
   // A film keeps the current country and city. The route is dropped because its pins may
@@ -217,8 +201,8 @@ export function CinemasScreen() {
   }
 
   const inMarket = useMemo(
-   ()=> (data ?? []).filter((cinema) => market === null || cinema.country === market),
-   [data, market],
+    () => data.filter((cinema) => cinema.country === market),
+    [data, market],
   );
 
   // Memoised so the map's update effect does not re-run on every keystroke.
@@ -312,34 +296,19 @@ export function CinemasScreen() {
   }, [selected, origin, roadRoute.loading, routes]);
 
   const cities = useMemo(() => cityRows ?? [], [cityRows]);
-  const totalCinemas = useMemo(
-    () => cities.reduce((sum, row) => sum + row.cinemaCount, 0),
-    [cities],
-  );
 
   // Matched on country as well as name, because two cities can share a name across countries.
   const selectedCityRow = useMemo<CinemaCity | null>(
     () =>
       cities.find(
-        (row) => row.city === city && (market === null || row.country === market),
+        (row) => row.city === city && row.country === market,
       ) ?? null,
     [cities, city, market],
   );
 
   const visible = city === null ? inMarket : inMarket.filter((c) => c.city === city);
 
-  // With a country chosen, its cities. Otherwise both countries with their cities under each.
-  const sections = (market === null ? MARKETS.map((m) => m.id) : [market]).map(
-    (id) => ({
-      id,
-      label: MARKETS.find((m) => m.id === id)?.label ?? "",
-      cities: groupByCity(visible.filter((cinema) => cinema.country === id)),
-    }),
-  );
-
-  const sentence = market === null
-    ? null
-    : MARKETS.find((m) => m.id === market)?.inSentence ?? null;
+  const sentence = MARKETS.find((m) => m.id === market)?.inSentence ?? "";
 
   return (
     <>
@@ -378,13 +347,11 @@ export function CinemasScreen() {
             <span className={styles.eyebrow}>Cinemas</span>
 
             <h1 className={styles.title}>
-              {sentence ? `Find a cinema in ${sentence}` : "Find a cinema"}
+              Find a cinema in {sentence}
             </h1>
 
             <p className={styles.subtitle}>
-              {sentence
-                ? "Pick a city on the map or browse the list below."
-                                : `Two countries, ${totalCinemas} cinemas. Pick one to open it up.`}
+              Pick a city on the map or browse the list below.
             </p>
 
             {/* aria-pressed, not a radio group: these buttons change the page, and pressing the
@@ -407,7 +374,6 @@ export function CinemasScreen() {
               ))}
             </div>
 
-            {/* Search works whether or not a country is chosen. */}
             <CinemaSearch
               cinemas={data}
               cities={cities}
@@ -485,12 +451,12 @@ export function CinemasScreen() {
 
               {/* One button that clears everything. Pressing the chip of the current city
                  changes no state, so it would not move the camera. */}
-              {(market !== null || city !== null || origin !== null || film !== null) && (
+              {(market !== DEFAULT_MARKET || city !== null || origin !== null || film !== null) && (
                 <button
                   type="button"
                   className={styles.locateButton}
                   onClick={() => {
-                    setMarket("GB");
+                    setMarket(DEFAULT_MARKET);
                     setCity(null);
                     setFilm(null);
                     setOrigin(null);
@@ -550,8 +516,7 @@ export function CinemasScreen() {
             {/* The map canvas cannot be read aloud, so the same cinemas are listed below as
                links. */}
             <p className={styles.note}>
-              The map shows a pin for every city {sentence ? `in ${sentence}` : "in both countries"}, and
-              the cinemas appear as you zoom in. Pick a city to list its cinemas below as links.
+              The map shows a pin for every city in {sentence}, and the cinemas appear as you zoom in. Pick a city to list its cinemas below as links.
             </p>
           </div>
         </div>
@@ -622,101 +587,74 @@ export function CinemasScreen() {
           <ErrorState error={error} title="Could not load cinemas." onRetry={reload} />
         )}
 
-        {fetching && !loading && !error && visible.length === 0 && (
+        {!loading && !error && visible.length === 0 && (
           <EmptyState
             title={
               film
-                ? `No cinemas in ${city ?? sentence ?? "either country"} are showing ${film.title}.`
-                : `No cinemas in ${city ?? sentence ?? "the dataset"} yet.`
+                ? `No cinemas in ${city ?? sentence} are showing ${film.title}.`
+                : `No cinemas in ${city ?? sentence} yet.`
             }
           />
         )}
 
-                {/* Nothing chosen: forty cities, and cinemas appear once one is picked. */}
+        {/* Nothing chosen: the country's cities, and cinemas appear once one is picked. */}
         {city === null && film === null && (
           <CityIndex cities={cities} market={market} onPick={chooseCityRow} />
         )}
 
         {(city !== null || film !== null) &&
-          sections.map((section) => (
-            <Fragment key={section.id}>
-              {/* Show the country heading only when more than one country is listed. */}
-              {market === null && section.cities.length > 0 && (
-                <h2 className={styles.countryTitle}>{section.label}</h2>
-              )}
+          groupByCity(visible).map(([name, cinemas]) => (
+            <section key={name} className={styles.group}>
+              <h2 className={styles.groupTitle}>{name}</h2>
 
-              {section.cities.map(([name, cinemas]) => (
-                <section key={`${section.id}-${name}`} className={styles.group}>
-                  {market === null ? (
-                    <h3 className={styles.groupTitle}>{name}</h3>
-                  ) : (
-                    <h2 className={styles.groupTitle}>{name}</h2>
-                  )}
-
-                  <ul className={styles.cards}>
-                    {cinemas.map((cinema) => (
-                      <li key={cinema.id}>
-                        <CinemaCard cinema={cinema} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-
-            </Fragment>
+              <ul className={styles.cards}>
+                {cinemas.map((cinema) => (
+                  <li key={cinema.id}>
+                    <CinemaCard cinema={cinema} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
       </div>
     </>
   );
 }
 
-// The opening list: forty cities from /api/cinemas/cities, biggest first. A city is a button
-// because choosing one changes this page.
+// The opening list: the chosen country's cities, biggest first. A city is a button because
+// choosing one changes this page.
 function CityIndex({
   cities,
   market,
   onPick,
 }: {
   cities: CinemaCity[];
-  market: Market | null;
+  market: Market;
   onPick: (row: CinemaCity) => void;
 }) {
-  const groups = MARKETS.filter((m) => market === null || m.id === market)
-    .map((m) => ({
-      id: m.id,
-      label: m.label,
-      rows: cities
-        .filter((row) => row.country === m.id)
-        .sort((a, b) => b.cinemaCount - a.cinemaCount || a.city.localeCompare(b.city)),
-    }))
-    .filter((group) => group.rows.length > 0);
+  const rows = cities
+    .filter((row) => row.country === market)
+    .sort((a, b) => b.cinemaCount - a.cinemaCount || a.city.localeCompare(b.city));
 
   return (
-    <>
-      {groups.map((group) => (
-        <Fragment key={group.id}>
-          {market === null && <h2 className={styles.countryTitle}>{group.label}</h2>}
-          <ul className={styles.cards}>
-            {group.rows.map((row) => (
-              <li key={`${row.country}-${row.state}-${row.city}`}>
-                <button
-                  type="button"
-                  className={`${styles.card} ${styles.cardButton}`}
-                  onClick={() => onPick(row)}
-                >
-                  <span className={styles.cardName}>{row.city}</span>
-                  <span className={styles.cardMeta}>
-                    <span>
-                      {row.cinemaCount} {row.cinemaCount === 1 ? "cinema" : "cinemas"}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Fragment>
+    <ul className={styles.cards}>
+      {rows.map((row) => (
+        <li key={`${row.country}-${row.state}-${row.city}`}>
+          <button
+            type="button"
+            className={`${styles.card} ${styles.cardButton}`}
+            onClick={() => onPick(row)}
+          >
+            <span className={styles.cardName}>{row.city}</span>
+            <span className={styles.cardMeta}>
+              <span>
+                {row.cinemaCount} {row.cinemaCount === 1 ? "cinema" : "cinemas"}
+              </span>
+            </span>
+          </button>
+        </li>
       ))}
-    </>
+    </ul>
   );
 }
 

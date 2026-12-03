@@ -43,8 +43,8 @@ export function CinemaSearch({
   cinemas: Cinema[];
   cities: CinemaCity[];
   selectedCity: string | null;
-  // The chosen country, or null for none. Scopes the film search.
-  country: string | null;
+  // The chosen country. Scopes the film search.
+  country: string;
   onPickCity: (city: CinemaCity) => void;
   onPickFilm: (film: FilmSuggestion) => void;
 }) {
@@ -71,8 +71,8 @@ export function CinemaSearch({
     () =>
       settled.length < 2
         ? Promise.resolve([])
-        : api.suggestFilms(settled, country ?? undefined),
-    `films:${settled}:${country ?? "all"}`,
+        : api.suggestFilms(settled, country),
+    `films:${settled}:${country}`,
   );
 
   const results = useMemo<Result[]>(() => {

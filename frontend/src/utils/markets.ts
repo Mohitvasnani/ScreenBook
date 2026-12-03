@@ -29,7 +29,6 @@ export const GROUND_BEARING = -22;
 export const COUNTRY_PITCH = 0;
 export const RADIUS_PITCH = 0;
 export const CITY_PITCH = 35;
-export const GROUND_PITCH = 50;
 
 // The map container is wider and taller than what you can see: its left is behind the panel and
 // the hero clips 90px at the top and bottom. Padding allows for that so framed things stay in view.
