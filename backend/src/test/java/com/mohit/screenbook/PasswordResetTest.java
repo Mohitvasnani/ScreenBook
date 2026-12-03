@@ -1,7 +1,6 @@
 package com.mohit.screenbook;
 
 import com.mohit.screenbook.auth.AuthService;
-import com.mohit.screenbook.auth.ForgotPasswordRequest;
 import com.mohit.screenbook.auth.LoginRequest;
 import com.mohit.screenbook.auth.PasswordResetService;
 import com.mohit.screenbook.auth.ResetPasswordRequest;
@@ -32,15 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Password reset, end to end, with no mail server.
- *
- * The Mailer is swapped for one that records, which is the whole reason that
- * interface exists: every security property below is about what the flow does,
- * and none of them need an email to actually arrive.
- *
- * Not @Transactional, like the other service-level tests: these call services
- * that open their own transactions, and a rollback at the end would hide
- * whether anything was written.
+ * Password reset end to end with no mail server. The Mailer is swapped for a recorder, which is why
+ * that interface exists. Not @Transactional: the services open their own transactions.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -50,7 +42,9 @@ class PasswordResetTest {
     private static final String OLD_PASSWORD = "correct horse battery";
     private static final String NEW_PASSWORD = "staple grinning harbour";
 
-    /** Records instead of sending, and hands back the token from the link. */
+    /**
+     * Records instead of sending, and returns the token from the link.
+     */
     static class RecordingMailer implements Mailer {
         final List<String> links = new ArrayList<>();
 
@@ -63,8 +57,7 @@ class PasswordResetTest {
         public void sendBookingConfirmation(String toEmail, BookingConfirmation booking) {
         }
 
-        /* The token is url-safe Base64 with no padding, so it needs no
-           decoding: everything after token= is the token. */
+        // The token is url-safe Base64 with no padding, so everything after token= is the token.
         String lastToken() {
             String link = links.getLast();
             return link.substring(link.indexOf("token=") + "token=".length());
@@ -116,9 +109,8 @@ class PasswordResetTest {
     }
 
     /**
-     * The property that matters most here. A different answer for an unknown
-     * address, in the response or in the time it takes, turns this endpoint
-     * into a way to test which addresses are registered.
+     * The key property: a different answer for an unknown address, in the response or its timing,
+     * would let someone test which addresses are registered.
      */
     @Test
     @DisplayName("an unknown address is accepted and nothing is sent")
@@ -136,8 +128,7 @@ class PasswordResetTest {
         reset.request(email);
         reset.request(email);
 
-        /* The caller cannot tell these apart, which is the point: a "slow
-           down" response would confirm the address exists. */
+        // The caller cannot tell these apart: "slow down" would confirm the address exists.
         assertEquals(1, mailer.links.size(),
                 "the second request inside the interval should send no mail");
     }
@@ -165,9 +156,8 @@ class PasswordResetTest {
         reset.request(email);
         String token = mailer.lastToken();
 
-        /* Aged in SQL rather than by moving the clock, because the Clock bean
-           is shared with every other class in this context and shifting it
-           would move the pricing rules' lead-time band too. */
+        // Aged in SQL, not by moving the Clock, which is shared and would move the pricing lead-
+        // time band too.
         int aged = jdbc.sql("""
                         UPDATE password_reset_token
                            SET requested_at = requested_at - interval '2 hours',
@@ -191,9 +181,7 @@ class PasswordResetTest {
     }
 
     /**
-     * A password change that leaves old sessions alive is not a password
-     * change: whoever prompted the reset is still signed in everywhere they
-     * already were.
+     * A password change that leaves old sessions alive is not one.
      */
     @Test
     @DisplayName("a reset ends every existing session")
@@ -201,8 +189,8 @@ class PasswordResetTest {
         String email = freshEmail();
         AuthService.Session session = auth.signUp(new SignupRequest(email, OLD_PASSWORD, "Mo"));
 
-        /* Proves the session was live before the reset, so its rejection
-           afterwards means something. */
+        // Proves the session was live before the reset, so its rejection afterwards means
+        // something.
         assertNotNull(auth.refresh(session.refreshToken()));
 
         reset.request(email);
@@ -215,7 +203,7 @@ class PasswordResetTest {
         assertNotNull(stillHeld, "and a fresh session should work");
     }
 
-    /* A new address per test, so tests cannot collide on the unique index. */
+    // A new address per test, so tests cannot collide on the unique index.
     private static String freshEmail() {
         return "reset-%s@example.com".formatted(UUID.randomUUID());
     }

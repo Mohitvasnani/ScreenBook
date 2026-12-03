@@ -6,7 +6,6 @@ import com.mohit.screenbook.common.Emails;
 import com.mohit.screenbook.mail.BookingConfirmation;
 import com.mohit.screenbook.mail.Mailer;
 import org.slf4j.Logger;
-import java.time.ZoneId;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
@@ -14,16 +13,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Sends the confirmation once the booking has committed.
- *
- * @TransactionalEventListener runs after the publishing transaction commits
- * and not at all if it rolls back, so nobody is mailed about a booking that
- * does not exist. @Async moves it off the request thread: a slow or dead
- * provider does not slow the 201.
- *
- * Nothing escapes. The booking is the record and the mail is a courtesy about
- * it, so a failure is logged and the booking stands. What this leaves open is
- * a crash between the commit and the send; an outbox table would close it.
+ * Sends the confirmation after the booking commits. @TransactionalEventListener fires only after
+ * commit, so nobody is mailed about a rolled-back booking. @Async keeps a slow provider off the
+ * 201. Failures are logged and the booking stands. A crash between commit and send is still open;
+ * an outbox table would close it.
  */
 @Component
 public class BookingConfirmationMail {
@@ -72,7 +65,7 @@ public class BookingConfirmationMail {
         }
     }
 
-    /* The address typed at checkout if there is one, otherwise the account's. */
+    // The address typed at checkout, else the account's.
     private String recipient(BookingConfirmed event) {
         String typed = Emails.normalise(event.email());
         if (typed != null) {
